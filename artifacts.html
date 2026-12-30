@@ -1,23 +1,53 @@
-<!doctype html><html lang="zh-Hant-TW"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#211a14">
-<title>器物與時光｜淡江中學虛擬校史館</title><link rel="icon" href="tower.svg"><link rel="preload" as="image" href="objects/room-entry.webp"><link rel="stylesheet" href="artifacts.css?v=film-1">
-</head><body>
-<main class="exhibit" id="exhibit">
-<div class="room" id="room" tabindex="0" aria-label="文物典藏室，拖曳環視，點選展櫃查看器物">
- <img id="roomStill" src="objects/room-entry.webp" alt="典藏室入口，木地板與兩側展櫃"><canvas id="roomCanvas" hidden></canvas><div id="roomPins"></div>
-</div>
-<div class="vignette"></div>
-<header class="top"><a class="brand" href="./index.html"><img src="tower.svg" alt=""><span>淡江中學校史館<small>TMS HISTORY GALLERY</small></span></a><nav><button id="openMap">展室地圖</button><button id="openIndex">文物目錄</button><a class="return" href="./index.html">← 返回校史展館</a></nav></header>
-<div class="entry-title"><div class="breadcrumb">特展 · 文物典藏室</div><h1>器物與時光</h1><p>遊走紅磚展廳，靠近展櫃，從不同角度細看歷史器物。</p></div>
-<div id="roomHint" class="room-hint" role="status">選擇下方展品或點擊展櫃</div>
-<div class="lower"><div class="object-current"><span id="currentKind">文物典藏室</span><h2 id="currentName">請選擇一件展品</h2><button id="inspect" hidden>細看器物 · 360°　↗</button><small id="modeInfo">載入展室中…</small></div><div class="rail-wrap"><button id="prevStop" class="arrow" aria-label="上一個展櫃">‹</button><div id="rail" class="rail" aria-label="展櫃導覽"></div><button id="nextStop" class="arrow" aria-label="下一個展櫃">›</button></div><button class="home-btn" id="home">入口</button></div>
-<dialog id="indexDialog" class="drawer" aria-labelledby="indexTitle"><button class="x" data-close aria-label="關閉">×</button><div class="eyebrow">OBJECT COLLECTION</div><h2 id="indexTitle">文物目錄</h2><p>選擇展品，移動至對應展櫃或直接進入模型檢視。</p><div id="indexGrid"></div></dialog>
-<dialog id="mapDialog" class="drawer" aria-labelledby="mapTitle"><button class="x" data-close aria-label="關閉">×</button><div class="eyebrow">FLOOR PLAN</div><h2 id="mapTitle">典藏室地圖</h2><p>點選展櫃，沿著展室動線參觀。</p><div id="floorMap"><span class="entry">入口</span><div class="axis">中　央　走　道</div><div id="mapPins"></div></div><p class="notice">這是虛擬策展空間配置，未依真樓實際平面圖測繪。</p></dialog>
-<dialog id="objectDialog" class="object-dialog" aria-labelledby="objectTitle">
- <div class="viewer"><div class="view-tabs"><button id="modelTab" aria-pressed="true">立體模型</button><button id="photoTab" aria-pressed="false">原館照片</button></div><button class="x" id="closeObject" aria-label="關閉模型">×</button>
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#211810">
+<title>器物與時光｜淡江中學虛擬校史館</title><link rel="icon" href="tower.svg">
+<link rel="preload" as="image" href="objects/room-entry.webp"><link rel="preload" as="image" href="objects/pano-0.webp"><link rel="preload" as="font" href="vendor/serif.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=film-1"><link rel="stylesheet" href="artifacts.css?v=collection-2">
+</head>
+<body class="collection-page">
+<main id="museum" aria-label="淡江中學校史館・文物典藏室">
+ <div id="space" tabindex="0" aria-label="360 度文物典藏室，拖曳環視，點選光點查看展品。">
+   <canvas id="view" aria-hidden="true" hidden></canvas><canvas id="pano" aria-hidden="true" hidden></canvas>
+   <div id="pins"></div><div id="ground" hidden></div>
+ </div>
+ <div id="shade"></div>
+ <header>
+  <a id="home" href="./index.html" title="返回校史主展館" aria-label="返回校史主展館"><img src="tower.svg" width="49" height="53" alt=""><span><b>淡江中學校史館</b><small lang="en">TMS HISTORY GALLERY</small></span></a>
+  <nav aria-label="展館工具">
+   <a class="main-return" href="./index.html" aria-label="返回校史展館"><span>← 主展館</span></a>
+   <button id="openMap" title="展區地圖" aria-label="展區地圖"><i data-icon="map"></i><span>展區地圖</span></button>
+   <button id="openIndex" title="文物圖錄" aria-label="文物圖錄"><i data-icon="book"></i><span>文物圖錄</span></button>
+   <em></em><button class="circle" id="openHelp" title="參觀說明" aria-label="參觀說明"><i data-icon="help"></i></button>
+   <button class="circle" id="full" title="全螢幕" aria-label="全螢幕"><i data-icon="full"></i></button>
+  </nav>
+ </header>
+ <div id="lower">
+  <section id="heading">
+   <div id="count"><i></i> COLLECTION <span id="num">01</span><b>/</b>10</div>
+   <button id="inspect" title="閱讀展區導覽"><h1 id="title">器物與時光</h1><i data-icon="info"></i></button>
+  </section>
+  <div id="footCenter">
+   <div id="tip"><i data-icon="drag"></i><span>拖曳環視</span><b></b><span>點選光點看展品</span></div>
+   <div class="strip-wrap"><button id="prevStop" class="strip-arrow" aria-label="上一個展櫃">‹</button><nav id="strip" aria-label="切換典藏展區"></nav><button id="nextStop" class="strip-arrow" aria-label="下一個展櫃">›</button></div>
+  </div>
+  <div id="controls">
+    <button id="markers" title="隱藏展品光點" aria-label="隱藏展品光點" aria-pressed="true"><i data-icon="spot"></i></button>
+    <button id="reset" title="重設此展區視角" aria-label="重設此展區視角"><i data-icon="reset"></i></button>
+    <div class="zoom"><button id="out" aria-label="縮小" title="縮小"><i data-icon="minus"></i></button><em></em><button id="in" aria-label="放大" title="放大"><i data-icon="plus"></i></button></div>
+  </div>
+ </div>
+ <div id="status" role="status" aria-live="polite"></div>
+ <div id="loadingRoom" role="status" hidden><span class="loading-dot"></span>展區載入中…</div>
+ <dialog id="indexDialog" class="drawer" aria-labelledby="indexTitle"><button class="close" data-close aria-label="關閉"><i data-icon="close"></i></button><div class="eyebrow">OBJECT COLLECTION</div><h2 id="indexTitle">文物圖錄</h2><label class="collection-search"><i data-icon="search"></i><input id="searchObjects" type="search" placeholder="搜尋文物名稱、年代…" aria-label="搜尋文物"></label><div id="indexGrid"></div><p id="emptyIndex" hidden>找不到符合的文物。</p></dialog>
+ <dialog id="mapDialog" class="drawer" aria-labelledby="mapTitle"><button class="close" data-close aria-label="關閉"><i data-icon="close"></i></button><div class="eyebrow">FLOOR PLAN</div><h2 id="mapTitle">典藏室地圖</h2><div id="floorMap"><button id="mapEntry" class="map-entry">入口</button><div class="axis">中　央　走　道</div><div id="mapPins"></div></div><p class="notice">虛擬策展空間配置，非實地測繪平面圖。</p></dialog>
+ <dialog id="helpDialog" class="drawer help-dialog" aria-labelledby="helpTitle"><button class="close" data-close aria-label="關閉"><i data-icon="close"></i></button><div class="eyebrow">VISITOR GUIDE</div><h2 id="helpTitle">器物與時光</h2><p>依序走訪九件器物。拖曳畫面即可 360° 環視，點擊展櫃或光點進入立體模型及原館史料。</p><div class="help-grid"><div><i data-icon="drag"></i><strong>環視</strong><span>滑鼠拖曳／手指滑動</span></div><div><i data-icon="location"></i><strong>移動</strong><span>點地面、下方縮圖或地圖</span></div><div><i data-icon="expand"></i><strong>縮放</strong><span>滾輪、雙指或右下角按鈕</span></div><div><i data-icon="spot"></i><strong>文物</strong><span>點擊光點，拖曳旋轉模型</span></div></div><p>鍵盤：方向鍵環視、W / D 下一站、A / S 上一站、R 重設、M 地圖、C 圖錄、0 入口。</p><button class="btn dark" data-close>開始參觀</button></dialog>
+ <dialog id="objectDialog" class="object-dialog" aria-labelledby="objectTitle">
+ <div class="viewer"><div class="view-tabs"><button id="modelTab" aria-pressed="true">立體模型</button><button id="photoTab" aria-pressed="false">原館照片</button><button id="liveTab" aria-pressed="false" title="載入即時旋轉模型">即時 3D</button></div><button class="x" id="closeObject" aria-label="關閉模型">×</button>
  <div class="object-stage" id="objectStage" tabindex="0" aria-label="拖曳旋轉器物，滾輪或控制按鈕縮放"><img id="poster" alt=""><div id="spin" hidden></div><canvas id="objectCanvas" hidden></canvas><div id="photoPanel" hidden><img id="originalPhoto" alt=""><div id="photoAlternates"></div><small id="photoCaption"></small></div></div>
  <div class="model-controls" id="modelTools"><button id="turnLeft" aria-label="向左旋轉">↶</button><button id="front">正面</button><button id="back">背面</button><button id="turnRight" aria-label="向右旋轉">↷</button><span class="sep"></span><button id="zoomOut" aria-label="縮小">−</button><output id="zoomVal">100%</output><button id="zoomIn" aria-label="放大">＋</button><button id="resetView">重設</button><button id="autoTurn" aria-pressed="false">自動旋轉</button></div>
  <div id="viewerStatus" class="viewer-status" aria-live="polite">拖曳旋轉 · 雙指或滾輪縮放</div></div>
  <article class="object-info"><div class="eyebrow" id="objectCat"></div><h2 id="objectTitle"></h2><div id="objectDate"></div><div class="label-line" id="objectType"></div><p id="objectStory"></p><div class="recon"><span>模型說明</span><p id="objectDetail"></p></div><div class="source"><a id="sourceLink" target="_blank" rel="noopener">原館史料 ↗</a><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></div><p class="notice">以原館史料為參考的非商業教育展示。部分照片另有權利人，其他用途需依原館授權確認。</p><div class="object-pager"><button id="priorObject">← 上一件</button><span id="objectCount"></span><button id="followingObject">下一件 →</button></div><button class="locate" id="locateObject">返回這件展品的展櫃</button></article>
 </dialog>
-</main><script type="module" src="artifacts.js?v=film-1"></script></body></html>
+</main><noscript>請開啟 JavaScript 以參觀典藏室。</noscript><script type="module" src="artifacts.js?v=collection-2"></script></body></html>

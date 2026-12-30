@@ -3,8 +3,8 @@ import {artifacts} from './objects-data.js';
 const PI=Math.PI,V=(...a)=>new T.Vector3(...a),mat=(color,roughness=.8,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 export const positions=artifacts.map((o,i)=>i<4?{x:-4.15,z:-6.15+3.35*i,yaw:PI/2}:i<8?{x:4.15,z:-6.15+3.35*(i-4),yaw:-PI/2}:{x:0,z:-8.1,yaw:0});
 export function newEngine(canvas,shadow=true){
- const r=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
- r.setPixelRatio(Math.min(devicePixelRatio||1,1.6));r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.20;r.shadowMap.enabled=shadow;r.shadowMap.type=T.PCFSoftShadowMap;return r;
+ const r=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+ r.setPixelRatio(Math.min(devicePixelRatio||1,1.4));r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.20;r.shadowMap.enabled=shadow;r.shadowMap.type=T.PCFSoftShadowMap;return r;
 }
 function lightGallery(scene){
  scene.add(new T.HemisphereLight(0xfff5e1,0x65503d,2.1));

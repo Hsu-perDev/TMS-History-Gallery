@@ -1,141 +1,173 @@
-import {T} from './museum-models.js';
+import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {positions,newEngine,buildRoom,studioScene,studioCamera,roomCamera,roomLook} from './artifacts-engine.js';
+import {makePanorama} from './collection-panorama.js?v=collection-2';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
-const room=$('#room'),canvas=$('#roomCanvas'),still=$('#roomStill'),pins=$('#roomPins'),dialog=$('#objectDialog'),stage=$('#objectStage');
-let current=-1,roomLive=false,roomRenderer,world,roomCam,roomState={x:0,z:8.5,yaw:0,pitch:0},roomRaf=0,roomMoving=false;
-let viewed=new Set();try{viewed=new Set(JSON.parse(localStorage.getItem('tms-objects-1')||'[]'))}catch{}
+const room=$('#space'),pins=$('#pins'),dialog=$('#objectDialog'),stage=$('#objectStage');
 const picture=(id,kind)=>'objects/'+id+'-'+kind+'.webp';
 const poster=$('#poster'),spin=$('#spin'),modelCanvas=$('#objectCanvas');
-let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0;
+let viewed=new Set();try{viewed=new Set(JSON.parse(localStorage.getItem('tms-objects-1')||'[]'))}catch{}
+const labels=['藤椅','算術課本','學生手冊','橄欖球衣','紀念銀杯','校徽浮雕','冬季制服','球隊徽章','女籃錦旗'];
+const cases=artifacts.map((a,i)=>({x:i<4?-4.15:i<8?4.15:0,z:i<4?-6.15+3.35*i:i<8?-6.15+3.35*(i-4):-8.1,yaw:i<4?-P/2:i<8?P/2:0,a}));
+const nodes=[{id:'entry',name:'器物與時光',label:'入口',x:0,z:8.15,yaw:0,pitch:0},...cases.map((c,i)=>({id:c.a.id,name:labels[i],label:labels[i],x:c.x-Math.sin(c.yaw)*2.85,z:c.z+Math.cos(c.yaw)*2.85,yaw:c.yaw,pitch:0}))];
+let current=0,desired=0,state={x:0,y:1.68,z:8.15,yaw:0,pitch:0,zoom:1,fov:P/3},ready=false,loadSeq=0,showPins=true,frame=0,finish=0,statusTimer=0,idlePrefetch=0,viewTimer=0;
+let width=0,height=0;
+let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0,enginePromise=null,engine=null,liveGeneration=0;
 const text=(id,val)=>byId(id).textContent=val;
 const b=(className,html,fn)=>{let el=document.createElement('button');el.className=className;el.innerHTML=html;el.type='button';el.onclick=fn;return el};
-const rail=$('#rail'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[];
+const strip=$('#strip'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[],indexButtons=[];
+function say(message){text('status',message);$('#status').classList.add('on');clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').classList.remove('on'),2400)}
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(ready)refresh()});
+for(let i=0;i<nodes.length;i++){
+ const n=nodes[i],el=b('',`<div><img src="objects/thumb-${n.id}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
+ el.ariaLabel=i===0?'回到典藏室入口':'前往'+artifacts[i-1].name+'展櫃';el.title=el.ariaLabel;strip.append(el);railButtons.push(el);
+}
 for(let i=0;i<N;i++){
- const a=artifacts[i];
- let el=b('',`<img src="${picture(a.id,'poster')}" alt="" loading="lazy"><span>${a.label}</span>`,()=>{if(current===i)openObject(i);else selectStop(i)});
- el.setAttribute('aria-label','前往'+a.name+'展櫃');rail.append(el);railButtons.push(el);
- let mb=b('map-case',a.label,()=>{$('#mapDialog').close();selectStop(i)});
- mb.style.left=(i===8?50:i<4?20:80)+'%';mb.style.top=(i===8?9:24+(i%4)*19)+'%';mapPins.append(mb);mapButtons.push(mb);
- indexGrid.append(b('index-card',`<img src="${picture(a.id,'poster')}" alt="" loading="lazy"><span class="card-text"><small>${a.cat} · ${a.date}</small><strong>${a.name}</strong></span>`,()=>{$('#indexDialog').close();selectStop(i);openObject(i)}));
- let hb=b('hotspot',a.label,()=>{selectStop(i);openObject(i)});hb.title='細看'+a.name;hb.hidden=true;pins.append(hb);hotspots.push(hb);
+ const a=artifacts[i],c=cases[i];
+ let mb=b('map-case',a.label,()=>{$('#mapDialog').close();go(i+1)});mb.style.left=(i===8?50:i<4?19:81)+'%';mb.style.top=(i===8?9:24+(i%4)*19)+'%';mapPins.append(mb);mapButtons.push(mb);
+ let card=b('index-card',`<img src="${picture(a.id,'poster')}" alt="" loading="lazy" decoding="async"><span class="card-text"><small>${a.cat} · ${a.date}</small><strong>${a.name}</strong></span>`,()=>{$('#indexDialog').close();go(i+1);openObject(i)});indexGrid.append(card);indexButtons.push(card);
+ let hb=b('pin'+(viewed.has(a.id)?' read':''),`<i></i><span>${a.name}</span>`,e=>{e.stopPropagation();openObject(i)});hb.ariaLabel='查看'+a.name;hb.title=a.name;hb.hidden=true;pins.append(hb);hotspots.push(hb);
 }
-function setMode(){
- text('modeInfo',roomLive?'即時 3D · WASD 移動':'立體展場 · 定點參觀');
- text('roomHint',current===-1?(roomLive?'拖曳環視 · 點選展櫃 · WASD 移動':'點選展櫃或下方展品，左右滑動切換'):(roomLive?'點選展櫃細看器物 · 拖曳環視':'點選展品開啟 360° 模型'));
+function touched(){ $('#tip').classList.add('gone');$('#ground').hidden=true; }
+function updateHeading(i){
+ text('num',String(i+1).padStart(2,'0'));text('title',nodes[i].name);
+ $('#inspect').title=i?'細看'+artifacts[i-1].name:'閱讀展區導覽';
+ railButtons.forEach((el,j)=>el.setAttribute('aria-current',String(j===i)));
+ mapButtons.forEach((el,j)=>el.classList.toggle('on',i===j+1));$('#mapEntry').classList.toggle('on',i===0);
+ const el=railButtons[i],r=strip.getBoundingClientRect(),e=el.getBoundingClientRect();
+ strip.scrollTo({left:Math.max(0,strip.scrollLeft+e.left-r.left-(r.width-e.width)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 }
-function selectStop(i,opts={}){
- current=i<0?-1:mod(i,N);const a=artifacts[current];
- $('#exhibit').classList.toggle('at-entry',current<0);
- text('currentKind',a?a.cat+' · '+a.date:'文物典藏室');
- text('currentName',a?a.name:'請選擇一件展品');
- $('#inspect').hidden=!a; still.src='objects/room-'+(a?a.id:'entry')+'.webp';
- if(a)still.alt=a.name+'所在的立體展櫃';else still.alt='從入口望向典藏室兩側展櫃';
- railButtons.forEach((el,j)=>{el.classList.toggle('on',j===current);el.setAttribute('aria-current',String(j===current));mapButtons[j].classList.toggle('on',j===current)});
- if(a&&!opts.noScroll){const el=railButtons[current],r=rail.getBoundingClientRect(),e=el.getBoundingClientRect();rail.scrollTo({left:Math.max(0,rail.scrollLeft+(e.left-r.left)-(r.width-e.width)/2),behavior:'smooth'})}
- if(roomLive){
-   if(current<0)roomState={x:0,z:8.5,yaw:0,pitch:0};
-   else{const p=positions[current];roomState={x:p.x+Math.sin(p.yaw)*2.8,z:p.z+Math.cos(p.yaw)*2.8,yaw:p.yaw,pitch:0}}
-   requestRoom();
- }else fallbackPins();
- setMode();
-}
-function fallbackPins(){
- const rect=room.getBoundingClientRect(),scale=Math.max(rect.width/1120,rect.height/700);
- function pos(i,x,y){let px=rect.width/2+(x/100-.5)*1120*scale,py=rect.height/2+(y/100-.5)*700*scale;let el=hotspots[i];el.hidden=px<32||px>rect.width-32||py<135||py>rect.height-150;if(!el.hidden){el.style.left=px+'px';el.style.top=py+'px'}}
- hotspots.forEach(el=>el.hidden=true);
- if(current>=0){const el=hotspots[current];el.hidden=false;el.style.left='50%';el.style.top=rect.height<600?'51%':'52%';return;}
- // The wide entrance view shows the closest cases and the far end.
- const entryCam=new T.PerspectiveCamera(68,1120/700,.06,50);entryCam.position.set(0,1.65,8.5);entryCam.lookAt(0,1.35,-7.5);entryCam.updateMatrixWorld();for(const i of [3,7,1,5,8]){const p=positions[i];let v=new T.Vector3(p.x,1.8,p.z).project(entryCam);pos(i,(v.x*.5+.5)*100,(-v.y*.5+.5)*100)}
+function updateFov(){
+ const ratio=width/Math.max(height,1),base=Math.min(1.258,Math.max(Math.tan(P/6),.496/ratio));
+ state.fov=Math.min(1.945,2*Math.atan(base/state.zoom));$('#in').disabled=state.zoom>=2.89;$('#out').disabled=state.zoom<=.71;
 }
 function projectPins(){
- if(!world||!roomCam)return;
- const W=room.clientWidth,H=room.clientHeight;
- for(let i=0;i<N;i++){
-  const p=positions[i],v=new T.Vector3(p.x,1.85,p.z).project(roomCam);
-  const x=(v.x*.5+.5)*W,y=(-v.y*.5+.5)*H,el=hotspots[i];
-  let distance=Math.hypot(p.x-roomState.x,p.z-roomState.z);
-  el.hidden=v.z<-1||v.z>1||x<32||x>W-32||y<130||y>H-145||(distance>9.5&&i!==8);
-  if(!el.hidden){el.style.left=x+'px';el.style.top=y+'px';el.style.zIndex=String(Math.round(100-distance*5))}
+ const sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),f=height*.5/Math.tan(state.fov*.5),occupied=[];
+ const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-state.x,c.z-state.z)})).sort((a,b)=>a.dist-b.dist);
+ for(const {c,i,dist} of order){
+   const el=hotspots[i],x=c.x-state.x,y=1.86-state.y,z=c.z-state.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
+   const front=(c.x-state.x)*Math.sin(c.yaw)+(state.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
+   const lower=$('#lower').getBoundingClientRect().top;
+   const ok=ready&&showPins&&depth>.30&&dist<12.9&&front>0&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
+   el.hidden=!ok;if(!ok)continue;
+   occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function drawRoom(){
- roomRaf=0;if(!roomLive||!world)return;
+function draw(fast=false){if(!width||!height)return;updateFov();if(ready){pano.draw(state,width,height,fast);projectPins()}}
+function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),125)})}
+function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
+if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
+function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
+function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
+function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
+function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
+async function go(i,initial=false){
+ const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
+ if(!initial)touched();
+ updateHeading(next);ready=false;room.classList.add('waiting');room.classList.remove('load-failed');room.removeAttribute('data-view');
+ // Show the new viewpoint's light, small still straight away, while the 360° texture decodes.
+ room.style.backgroundImage=`url("objects/room-${nodes[next].id}.webp")`;
+ hotspots.forEach(el=>el.hidden=true);
+ clearTimeout(viewTimer);viewTimer=setTimeout(()=>{if(seq===loadSeq)$('#loadingRoom').hidden=false},250);
  try{
-  roomCamera(roomCam,roomState.x,roomState.z,roomState.yaw,roomState.pitch);
-  roomRenderer.render(world.scene,roomCam);projectPins();
- }catch(err){disableRoom()}
+  await pano.load(next,()=>seq===loadSeq);
+  if(seq!==loadSeq)return;
+  current=next;resetState(current);ready=true;room.classList.remove('waiting');room.dataset.view='ready';draw(false);prefetchNext(current);
+ }catch{
+  if(seq!==loadSeq)return;
+  ready=false;current=next;resetState(current);room.classList.add('load-failed');say('全景暫時無法載入。可點選下方展區重試，或使用文物圖錄。')
+ }finally{if(seq===loadSeq){clearTimeout(viewTimer);$('#loadingRoom').hidden=true;room.classList.remove('waiting')}}
 }
-function requestRoom(){if(!roomRaf)roomRaf=requestAnimationFrame(drawRoom)}
-function sizeRoom(){
- if(!roomLive){fallbackPins();return;}
- roomRenderer.setSize(room.clientWidth,room.clientHeight,false);
- roomCam.aspect=room.clientWidth/Math.max(room.clientHeight,1);roomCam.updateProjectionMatrix();requestRoom();
+function direction(x,y){const u=(2*x-width)/height*Math.tan(state.fov/2),v=(1-2*y/height)*Math.tan(state.fov/2),f=Math.cos(state.pitch)-v*Math.sin(state.pitch);return {x:f*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-f*Math.cos(state.yaw)+u*Math.sin(state.yaw)}}
+function pick(x,y){
+ const d=direction(x,y);let best=-1,near=1e6;
+ for(let i=0;i<cases.length;i++){const c=cases[i],sx=i<8?.77:1.24,sz=i<8?1.24:.77;
+  let a=0,b=1e6;
+  for(const [v,dir,lo,hi] of [[state.x,d.x,c.x-sx,c.x+sx],[state.y,d.y,0,2.99],[state.z,d.z,c.z-sz,c.z+sz]]){
+   if(Math.abs(dir)<1e-7){if(v<lo||v>hi){a=1e6;b=-1}continue}
+   let f=(lo-v)/dir,g=(hi-v)/dir;a=Math.max(a,Math.min(f,g));b=Math.min(b,Math.max(f,g));
+  }
+  if(a<b&&a>.02&&a<near){near=a;best=i}
+ }
+ return best;
 }
-function disableRoom(){if(!roomLive&&!roomRenderer)return;roomLive=false;canvas.hidden=true;still.hidden=false;try{roomRenderer?.dispose()}catch{}roomRenderer=null;fallbackPins();setMode()}
-async function initRoom(){
- try{
-  roomRenderer=newEngine(canvas,false);
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();disableRoom()},{once:true});
-  world=await buildRoom();roomCam=new T.PerspectiveCamera(68,1,.06,50);
-  // Render repeatedly for a short warm-up while photographs and textures load.
-  roomLive=true;canvas.hidden=false;still.hidden=true;sizeRoom();selectStop(current,{noScroll:true});
-  let n=0;let warm=setInterval(()=>{if(!roomLive||++n>20){clearInterval(warm);return}requestRoom()},220);
- }catch(e){disableRoom();setMode()}
+function ground(x,y){
+ const d=direction(x,y);if(d.y>-.12)return null;
+ const t=-state.y/d.y,xx=state.x+d.x*t,zz=state.z+d.z*t;
+ if(Math.abs(xx)>3.05||zz<-8.4||zz>9)return null;
+ const opts=nodes.map((n,i)=>({i,d:Math.hypot(n.x-xx,n.z-zz)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d);
+ return opts[0]&&opts[0].d<4.1?opts[0].i:null;
 }
-let roomPointer=null;
-room.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button>0||roomPointer)return;room.focus({preventScroll:true});roomPointer={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};try{room.setPointerCapture(e.pointerId)}catch{}roomMoving=false});
+let pointers=new Map(),dragged=false,startX=0,startY=0,lastX=0,lastY=0,pinch=1,initialZoom=1;
+const span=()=>{const [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+room.addEventListener('pointerdown',e=>{
+ if(e.button!==0||e.target.closest('button,a')||!ready)return;
+ room.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{room.setPointerCapture(e.pointerId)}catch{}
+ if(pointers.size===1){dragged=false;startX=lastX=e.clientX;startY=lastY=e.clientY}else if(pointers.size===2){pinch=span();initialZoom=state.zoom;dragged=true}
+ $('#ground').hidden=true;
+});
 room.addEventListener('pointermove',e=>{
- if(roomPointer?.id!==e.pointerId)return;
- let dx=e.clientX-roomPointer.x,dy=e.clientY-roomPointer.y;
- if(Math.hypot(e.clientX-roomPointer.startX,e.clientY-roomPointer.startY)>6)roomMoving=true;
- if(roomLive&&roomMoving){roomState.yaw-=dx*.006;roomState.pitch=clamp(roomState.pitch+dy*.005,-.63,.63);requestRoom()}
- roomPointer.x=e.clientX;roomPointer.y=e.clientY;
+ if(!pointers.has(e.pointerId)){
+  if(!ready||e.pointerType!=='mouse'||e.target.closest('button')){$('#ground').hidden=true;return}
+  const hover=pick(e.clientX,e.clientY),g=hover<0?ground(e.clientX,e.clientY):null;room.style.cursor=hover>=0?'pointer':g!==null?'crosshair':'grab';
+  const el=$('#ground');el.hidden=g===null;if(g!==null){el.style.top=e.clientY+'px';el.style.left=e.clientX+'px'}return;
+ }
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size>1){setZoom(initialZoom*span()/pinch);touched();return}
+ if(!dragged&&Math.hypot(e.clientX-startX,e.clientY-startY)<5)return;
+ dragged=true;touched();room.classList.add('dragging');room.style.cursor='grabbing';
+ let scale=state.fov/height*1.17;state.yaw-= (e.clientX-lastX)*scale;state.pitch=clamp(state.pitch+(e.clientY-lastY)*scale,-1.40,1.40);lastX=e.clientX;lastY=e.clientY;refresh();
 });
-room.addEventListener('pointerup',e=>{
- if(roomPointer?.id!==e.pointerId)return;
- let dx=e.clientX-roomPointer.startX;roomPointer=null;
- if(roomMoving){if(!roomLive&&Math.abs(dx)>45)selectStop(current<0?(dx<0?0:N-1):mod(current+(dx<0?1:-1),N));return}
- if(roomLive&&world){let r=room.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),roomCam);
-  let closest=ray.intersectObjects(world.cases.map(c=>c.unit),true)[0];if(closest){let o=closest.object;while(o&&!world.cases.some(c=>c.unit===o))o=o.parent;const i=world.cases.findIndex(c=>c.unit===o);if(i>=0){selectStop(i);openObject(i);return}}
-  // A click on the aisle moves toward it.
-  if(Math.abs(ray.ray.direction.y)>.07&&ray.ray.direction.y<0){const t=-ray.ray.origin.y/ray.ray.direction.y;let p=ray.ray.at(t,new T.Vector3());if(t<15){roomState.x=clamp(p.x,-2.6,2.6);roomState.z=clamp(p.z,-5.8,8.65);requestRoom()}}
- }else if(current>=0)openObject(current);
-});
-room.addEventListener('pointercancel',()=>{roomPointer=null});
-room.addEventListener('lostpointercapture',e=>{if(roomPointer?.id===e.pointerId)roomPointer=null});
-room.addEventListener('keydown',e=>{
- if(e.target.closest('button'))return;
- let key=e.key.toLowerCase();if(!['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','enter','home','r'].includes(key))return;
- e.preventDefault();
- if(key==='enter'&&current>=0){openObject(current);return}
- if(key==='r'||key==='home'){selectStop(-1);return}
- if(!roomLive){if(['arrowleft','a','arrowup','w'].includes(key))selectStop(current<0?N-1:mod(current-1,N));else selectStop(current+1);return;}
- let dx=0,dz=0;
- if(key==='arrowleft')roomState.yaw+=.15;else if(key==='arrowright')roomState.yaw-=.15;
- else if(key==='arrowup'||key==='w'){dx=-Math.sin(roomState.yaw)*.46;dz=-Math.cos(roomState.yaw)*.46}
- else if(key==='arrowdown'||key==='s'){dx=Math.sin(roomState.yaw)*.46;dz=Math.cos(roomState.yaw)*.46}
- else if(key==='a'){dx=-Math.cos(roomState.yaw)*.46;dz=Math.sin(roomState.yaw)*.46}
- else if(key==='d'){dx=Math.cos(roomState.yaw)*.46;dz=-Math.sin(roomState.yaw)*.46}
- roomState.x=clamp(roomState.x+dx,-2.6,2.6);roomState.z=clamp(roomState.z+dz,-5.8,8.65);requestRoom();
-});
-$('#prevStop').onclick=()=>selectStop(current<0?N-1:mod(current-1,N));
-$('#nextStop').onclick=()=>selectStop(current+1);
-$('#home').onclick=()=>selectStop(-1);
-$('#inspect').onclick=()=>{if(current>=0)openObject(current)};
+function endPointer(e){
+ if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+ if(pointers.size){const p=pointers.values().next().value;lastX=p.x;lastY=p.y;return}
+ room.classList.remove('dragging');room.style.cursor='grab';
+ if(dragged||!ready||e.type!=='pointerup')return;
+ const i=pick(e.clientX,e.clientY);if(i>=0){openObject(i);return}
+ const g=ground(e.clientX,e.clientY);if(g!==null)go(g);
+}
+room.addEventListener('pointerup',endPointer);room.addEventListener('pointercancel',endPointer);room.addEventListener('lostpointercapture',endPointer);
+room.addEventListener('pointerleave',()=>$('#ground').hidden=true);
+room.addEventListener('wheel',e=>{if(!ready)return;e.preventDefault();touched();setZoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false});
+$('#prevStop').onclick=()=>go(desired-1);$('#nextStop').onclick=()=>go(desired+1);
+$('#reset').onclick=()=>{if(!ready){go(desired);return}resetState(current);draw();$('#tip').classList.remove('gone')};
+$('#in').onclick=()=>setZoom(state.zoom*1.22);$('#out').onclick=()=>setZoom(state.zoom/1.22);
+$('#markers').onclick=e=>{showPins=!showPins;const b=e.currentTarget;b.innerHTML=icon(showPins?'spot':'hidden');b.title=b.ariaLabel=showPins?'隱藏展品光點':'顯示展品光點';b.setAttribute('aria-pressed',String(showPins));projectPins()};
+$('#inspect').onclick=()=>desired?openObject(desired-1):$('#helpDialog').showModal();
+$('#mapEntry').onclick=()=>{$('#mapDialog').close();go(0)};
 $('#openMap').onclick=()=>$('#mapDialog').showModal();
 $('#openIndex').onclick=()=>$('#indexDialog').showModal();
-for(const d of [$('#mapDialog'),$('#indexDialog')]){d.querySelector('[data-close]').onclick=()=>d.close();d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}}
-window.addEventListener('resize',()=>{sizeRoom();sizeModel()});
+$('#openHelp').onclick=()=>$('#helpDialog').showModal();
+for(const d of [$('#mapDialog'),$('#indexDialog'),$('#helpDialog')]){
+ d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());
+ d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}
+}
+$('#searchObjects').oninput=e=>{const q=e.target.value.trim().toLowerCase();let count=0;indexButtons.forEach((b,i)=>{const a=artifacts[i];b.hidden=!([a.name,a.label,a.cat,a.date,a.story].join(' ').toLowerCase().includes(q));if(!b.hidden)count++});$('#emptyIndex').hidden=count>0};
+const full=$('#full');
+if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)full.hidden=true;
+full.onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else await(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement)}catch{say('此瀏覽器無法切換全螢幕')}};
+for(const t of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(t,()=>{const on=!!(document.fullscreenElement||document.webkitFullscreenElement);full.title=full.ariaLabel=on?'退出全螢幕':'全螢幕';full.innerHTML=icon(on?'small':'full')});
+let keys=new Set(),keyFrame=0,keyThen=0;
+function walk(t){let dt=Math.min(.05,(t-keyThen)/1000);keyThen=t;if(!keys.size||document.querySelector('dialog[open]')||!ready){keyFrame=0;draw(false);return}const delta=(a,b)=>Number(keys.has(a))-Number(keys.has(b));state.yaw+=delta('arrowright','arrowleft')*dt*1.35;state.pitch=clamp(state.pitch+delta('arrowup','arrowdown')*dt*1.2,-1.40,1.40);draw(true);keyFrame=requestAnimationFrame(walk)}
+window.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select'))return;let k=e.key.toLowerCase();
+ if(/^[0-9]$/.test(k)){go(Number(k));return}
+ if(k==='m'){$('#mapDialog').showModal();return}if(k==='c'){$('#indexDialog').showModal();return}if(k==='r'){$('#reset').click();return}
+ if(k==='+'||k==='='){setZoom(state.zoom*1.12);return}if(k==='-'){setZoom(state.zoom/1.12);return}
+ if(['w','a','s','d'].includes(k)){e.preventDefault();if(!e.repeat)go(desired+('wd'.includes(k)?1:-1));return}
+ if(k.startsWith('arrow')){e.preventDefault();touched();keys.add(k);if(!keyFrame){keyThen=performance.now();keyFrame=requestAnimationFrame(walk)}}
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{keys.clear();pointers.clear();room.classList.remove('dragging')});
+window.addEventListener('resize',sizeModel);
 
 function stopAuto(){if(auto){clearInterval(auto);auto=0}$('#autoTurn').setAttribute('aria-pressed','false');$('#autoTurn').textContent='自動旋轉'}
 function updateZoom(){text('zoomVal',Math.round(zoom*100)+'%');$('#zoomOut').disabled=zoom<=.8;$('#zoomIn').disabled=zoom>=2.6}
 function drawModel(){
  viewerRAF=0;if(photoMode||!dialog.open)return;
  if(viewerLive&&viewerWorld){
-  try{studioCamera(viewerWorld.camera,angle,tilt,zoom);viewerRenderer.render(viewerWorld.scene,viewerWorld.camera);}
+  try{engine.studioCamera(viewerWorld.camera,angle,tilt,zoom);viewerRenderer.render(viewerWorld.scene,viewerWorld.camera);}
   catch{loseViewer()}
  }else{
   const index=mod(Math.round((angle-.26)/TAU*12),12);let col=index%4,row=Math.floor(index/4);
@@ -160,19 +192,29 @@ function showModelSurface(){
  modelCanvas.hidden=photoMode||!viewerLive;
  $('#photoPanel').hidden=!photoMode;
  $('#modelTools').hidden=photoMode;
- $('#modelTab').setAttribute('aria-pressed',String(!photoMode));$('#photoTab').setAttribute('aria-pressed',String(photoMode));
- text('viewerStatus',photoMode?'校史館原始影像 · 點選縮圖切換':viewerLive?'拖曳旋轉 · 雙指或滾輪縮放':'拖曳或按旋轉按鈕 · 12 個立體視角 · 可縮放');
+ $('#modelTab').setAttribute('aria-pressed',String(!photoMode&&!viewerLive));$('#photoTab').setAttribute('aria-pressed',String(photoMode));$('#liveTab').setAttribute('aria-pressed',String(!photoMode&&viewerLive));
+ text('viewerStatus',photoMode?'校史館原始影像 · 點選縮圖切換':viewerLive?'拖曳旋轉 · 雙指或滾輪縮放':'拖曳旋轉 · 快速預覽（12 個視角）');
  requestModel();
 }
-function loseViewer(){viewerLive=false;viewerFailed=true;try{viewerRenderer?.dispose()}catch{}viewerRenderer=null;viewerWorld=null;showModelSurface()}
-function startViewer(id){
- if(viewerFailed)return;
+function disposeWorld(){
+ if(!viewerWorld)return;
+ viewerWorld.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(let m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose()}});
+ viewerWorld=null;
+}
+function loseViewer(){viewerLive=false;viewerFailed=true;try{disposeWorld();viewerRenderer?.dispose()}catch{}viewerRenderer=null;showModelSurface();text('viewerStatus','此裝置無法即時渲染，已切回 360° 快速預覽')}
+async function startViewer(){
+ if(viewerFailed){text('viewerStatus','此裝置不支援即時 3D，請使用快速預覽');return}
+ const token=++liveGeneration,v=atlasVersion,id=artifacts[objIndex]?.id;
+ stopAuto();photoMode=false;$('#liveTab').disabled=true;text('viewerStatus','即時 3D 載入中…');
  try{
-  if(!viewerRenderer){viewerRenderer=newEngine(modelCanvas,true);modelCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loseViewer()},{once:true})}
-  if(viewerWorld){viewerWorld.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(let m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose()}})}
-  viewerWorld=studioScene(id);viewerLive=true;showModelSurface();sizeModel();let n=0;const v=atlasVersion;
-  let warm=setInterval(()=>{if(!dialog.open||!viewerLive||v!==atlasVersion||++n>14){clearInterval(warm);return}requestModel()},200);
- }catch(e){loseViewer()}
+  enginePromise ||= import('./artifacts-engine.js?v=collection-2');
+  engine=await enginePromise;
+  if(!dialog.open||token!==liveGeneration||v!==atlasVersion)return;
+  if(!viewerRenderer){viewerRenderer=engine.newEngine(modelCanvas,false);modelCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loseViewer()},{once:true})}
+  disposeWorld();viewerWorld=engine.studioScene(id);viewerLive=true;showModelSurface();sizeModel();
+  let n=0;let warm=setInterval(()=>{if(!dialog.open||!viewerLive||v!==atlasVersion||++n>12){clearInterval(warm);return}requestModel()},230);
+ }catch{if(token===liveGeneration)loseViewer()}
+ finally{$('#liveTab').disabled=false}
 }
 function loadPhoto(k){
  const a=artifacts[objIndex];if(!a)return;photoIndex=k;
@@ -180,14 +222,14 @@ function loadPhoto(k){
  Array.from($('#photoAlternates').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===k)));
 }
 function openObject(i){
- objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();pointerMap.clear();viewerLive=false;
- viewed.add(a.id);try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
+ objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();$('#liveTab').disabled=false;
+ viewed.add(a.id);hotspots[objIndex].classList.add('read');try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
  text('objectCat',a.cat);text('objectTitle',a.name);text('objectDate',a.date);
  text('objectType',a.held?'原館記載館藏 · 參考史照重建':'原館史料 · 歷史形態示意');
  text('objectStory',a.story);text('objectDetail',a.detail);text('objectCount',(objIndex+1)+' / '+N);
  $('#sourceLink').href=museumSource+a.ref;
  $('#photoAlternates').replaceChildren(...a.pics.map(([id,caption],k)=>{let el=b('',`<img src="art/${id}.webp" alt="">`,()=>loadPhoto(k));el.setAttribute('aria-label',caption);return el}));
- loadPhoto(0);photoMode=false;angle=.26;tilt=a.id==='book'||a.id==='ledger'?.37:.22;zoom=1;
+ photoIndex=0;$('#originalPhoto').removeAttribute('src');photoMode=false;angle=.26;tilt=a.id==='book'||a.id==='ledger'?.37:.22;zoom=1;
  atlasReady=false;const v=++atlasVersion;
  spinnerReset(a);
  if(!dialog.open){dialog.showModal();dialog.scrollTop=0;}$('.object-info').scrollTop=0;
@@ -196,34 +238,35 @@ function openObject(i){
  load.onload=()=>{if(v!==atlasVersion)return;spin.style.backgroundImage='url("'+load.src+'")';atlasReady=true;showModelSurface()};
  load.onerror=()=>{if(v!==atlasVersion)return;if(!retried){retried=true;load.src=picture(a.id,'spin')+'?retry=1'}else if(!viewerLive)text('viewerStatus','立體視角暫時無法載入，可觀看模型封面或原館照片')};
  load.src=picture(a.id,'spin');
- requestAnimationFrame(()=>{if(v===atlasVersion&&dialog.open)startViewer(a.id)});
+ 
 }
 function spinnerReset(a){poster.src=picture(a.id,'poster');poster.alt=a.name+'的立體模型';spin.style.backgroundImage='none'}
 function close(){stopAuto();dialog.close()}
-dialog.addEventListener('close',()=>{stopAuto();pointerMap.clear()});
+dialog.addEventListener('close',()=>{stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();});
 dialog.addEventListener('cancel',stopAuto);
 $('#closeObject').onclick=close;
-$('#locateObject').onclick=()=>{selectStop(objIndex);close()};
-$('#priorObject').onclick=()=>{selectStop(objIndex-1);openObject(objIndex-1)};
-$('#followingObject').onclick=()=>{selectStop(objIndex+1);openObject(objIndex+1)};
-$('#modelTab').onclick=()=>{photoMode=false;showModelSurface();sizeModel()};
-$('#photoTab').onclick=()=>{photoMode=true;stopAuto();showModelSurface()};
+$('#locateObject').onclick=()=>{go(objIndex+1);close()};
+$('#priorObject').onclick=()=>openObject(objIndex-1);
+$('#followingObject').onclick=()=>openObject(objIndex+1);
+$('#modelTab').onclick=()=>{liveGeneration++;viewerLive=false;photoMode=false;showModelSurface()};
+$('#liveTab').onclick=()=>startViewer();
+$('#photoTab').onclick=()=>{liveGeneration++;viewerLive=false;photoMode=true;stopAuto();loadPhoto(photoIndex);showModelSurface()};
 function rotate(delta){angle=mod(angle+delta,TAU);requestModel()}
-function setZoom(v){zoom=clamp(v,.8,2.6);requestModel()}
+function setModelZoom(v){zoom=clamp(v,.8,2.6);requestModel()}
 $('#turnLeft').onclick=()=>{stopAuto();rotate(-TAU/12)};
 $('#turnRight').onclick=()=>{stopAuto();rotate(TAU/12)};
 $('#front').onclick=()=>{stopAuto();angle=.26;requestModel()};
 $('#back').onclick=()=>{stopAuto();angle=.26+P;requestModel()};
-$('#zoomIn').onclick=()=>setZoom(zoom*1.22);$('#zoomOut').onclick=()=>setZoom(zoom/1.22);
+$('#zoomIn').onclick=()=>setModelZoom(zoom*1.22);$('#zoomOut').onclick=()=>setModelZoom(zoom/1.22);
 $('#resetView').onclick=()=>{stopAuto();angle=.26;tilt=artifacts[objIndex]?.id==='book'||artifacts[objIndex]?.id==='ledger'?.37:.22;zoom=1;requestModel()};
 $('#autoTurn').onclick=()=>{if(auto){stopAuto();return}$('#autoTurn').setAttribute('aria-pressed','true');$('#autoTurn').textContent='停止旋轉';auto=setInterval(()=>rotate(viewerLive?.037:TAU/12),viewerLive?40:500)};
 const pointerMap=new Map();let pinchStart=0,pinchZoom=1;
 const dist=()=>{const [a,c]=[...pointerMap.values()];return Math.max(1,Math.hypot(a.x-c.x,a.y-c.y))};
 stage.addEventListener('pointerdown',e=>{if(photoMode||e.button>0)return;stopAuto();try{stage.setPointerCapture(e.pointerId)}catch{}pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size===2){pinchStart=dist();pinchZoom=zoom}});
-stage.addEventListener('pointermove',e=>{if(!pointerMap.has(e.pointerId)||photoMode)return;let last=pointerMap.get(e.pointerId),dx=e.clientX-last.x,dy=e.clientY-last.y;pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size>=2){setZoom(pinchZoom*dist()/pinchStart);return}angle=mod(angle-dx*.009,TAU);tilt=clamp(tilt+dy*.006,-.75,1.25);requestModel()});
+stage.addEventListener('pointermove',e=>{if(!pointerMap.has(e.pointerId)||photoMode)return;let last=pointerMap.get(e.pointerId),dx=e.clientX-last.x,dy=e.clientY-last.y;pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size>=2){setModelZoom(pinchZoom*dist()/pinchStart);return}angle=mod(angle-dx*.009,TAU);tilt=clamp(tilt+dy*.006,-.75,1.25);requestModel()});
 function up(e){pointerMap.delete(e.pointerId)}
-stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);stage.addEventListener('lostpointercapture',up);window.addEventListener('blur',()=>{pointerMap.clear();roomPointer=null});
-stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0012))}},{passive:false});
-stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setZoom(zoom*1.2);else if(k==='-')setZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
-selectStop(-1);initRoom();
-const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));if(initial>=0){selectStop(initial);openObject(initial)}
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);stage.addEventListener('lostpointercapture',up);window.addEventListener('blur',()=>{pointerMap.clear()});
+stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setModelZoom(zoom*Math.exp(-e.deltaY*.0012))}},{passive:false});
+stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setModelZoom(zoom*1.2);else if(k==='-')setModelZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
+
+sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true);if(initial>=0)openObject(initial);

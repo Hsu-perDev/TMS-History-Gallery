@@ -10,7 +10,7 @@
 
 ## 器物與時光 · 文物典藏室
 
-新增可自由環視或定點移動的立體典藏室，九座展櫃對應九件歷史器物。每件可開啟 360° 模型、縮放並切換至原館參考影像。裝置不支援 WebGL 時，可使用相同幾何重建預先渲染的十二個角度。
+典藏室與主展館採相同導覽介面：九座展櫃與入口共十個 360° 環視定點，點選地面、光點、展櫃縮圖或地圖即可參觀。空間重繪為紅磚、暖色吊燈、深木色與墨綠展櫃，以預先渲染的全景及單一輕量 WebGL 紋理顯示；不支援 WebGL 時使用 Canvas 全景投影。文物先以十二個預渲染立體視角快速顯示，可縮放、旋轉、切換原館照片或按「即時 3D」載入可自由旋轉的模型。模型套件只在請求即時 3D 時載入，避免入館時建立大量模型。
 
 所有模型皆依原館公開史料重建，並非實物掃描或正式尺寸測繪。各展品分別標註原館記載的館藏、歷史形態示意與無法確認的部分。
 
@@ -26,7 +26,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## 檔案導覽
 
-- `artifacts.html`、`artifacts.js`、`artifacts.css`、`museum-models.js`、`artifacts-engine.js`、`objects-data.js`、`objects/` 負責典藏室、模型建構與替代視角。
+- `artifacts.html`、`artifacts.js`、`artifacts.css`、`collection-panorama.js`、`museum-models.js`、`artifacts-engine.js`、`objects-data.js`、`objects/` 負責典藏室、輕量 360° 全景、模型建構及快速預覽。
 - `collection.js`、`sources.json`、`art/` 存放展區資料、史料出處與文物影像。
 - `renderer.js`、`room/` 存放立體場景程式、模型與材質。
 - `panorama.js`、`panos/` 負責六個展區的全景模式。
