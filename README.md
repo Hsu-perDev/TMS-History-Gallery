@@ -1,2 +1,28 @@
-# TMS-History-Gallery
-淡江中學校史館｜線上虛擬博物館・六個展區與歷史文物互動導覽
+# 淡江中學校史館｜線上虛擬博物館
+
+[進入虛擬展館](https://tms-history-gallery.zestyimpala16.chatgpt.site)（限獲授權的帳號） · [參考館藏](https://tms.howard.taipei/history/)
+
+從八角塔序廳出發，拖曳畫面環視展場，點選光點就能放大照片、閱讀展品故事。從「展區地圖」或按數字鍵 1–6 切換展區，也可以從「館藏圖錄」搜尋展品。
+
+## 在本機開啟
+
+下載並解壓縮本專案，在包含 `index.html` 的根目錄執行以下指令。
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+使用瀏覽器開啟 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。網站使用 JavaScript 模組，不需安裝前端套件。瀏覽器無法啟用 3D 渲染時會切換至全景模式。
+
+## 檔案導覽
+
+- `collection.js`、`sources.json`、`art/` 存放展區資料、史料出處與文物影像。
+- `renderer.js`、`room/` 存放立體場景程式、模型與材質。
+- `panorama.js`、`panos/` 負責六個展區的全景模式。
+- `index.html`、`style.css`、`app.js`、`panels.js`、`icons.js` 負責導覽介面與互動。
+
+## 來源與使用
+
+這是依據[新北市私立淡江高級中學校史館](https://tms.howard.taipei/history/)館藏設計的虛擬展覽。展廳配置與八角塔模型為創作示意，與實際空間可能不同。
+
+史料及影像出處見各展品說明。除另有標示外，改編內容採[創用 CC 姓名標示－非商業性－相同方式分享 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授權。部分影像權利歸原權利人，另行使用前請向原館確認。第三方程式與字型的授權文件收錄於 `vendor/`。

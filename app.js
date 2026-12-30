@@ -1,0 +1,331 @@
+import {icon} from './icons.js'
+import {works,halls,source} from './collection.js'
+import {createPano} from './panorama.js'
+import {setupPanels} from './panels.js'
+
+const $=q=>document.querySelector(q)
+const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+const PI=Math.PI,rads=PI/180,tau=PI*2
+const keyIndex=k=>works.findIndex(o=>o.key===k)
+const num=n=>String(n).padStart(2,'0')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(url=>fetch(url).then(r=>r.json())))
+const {hits,stations}=data
+let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
+const state={x:0,y:2,z:6,yaw:0,pitch:0,fov:1,zoom:1}
+const pano=createPano($('#pano'))
+const seen=new Set()
+try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
+const say=text=>{
+  const el=$('#status'); el.textContent=text;el.classList.add('on')
+  clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('on'),2100)
+}
+function read(key){
+  seen.add(key)
+  try{localStorage.setItem('tms-seen-1',JSON.stringify([...seen]))}catch{}
+  hits.find(h=>h.key===key)?.btn.classList.add('read')
+}
+const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>mode,current:()=>current})
+function updateHeading(){
+  $('#title').textContent=halls[current].title
+  $('#num').textContent=num(current+1)
+  for(const [i,b] of Array.from(strip.children).entries())b.setAttribute('aria-current',String(i===current))
+}
+for(const [i,hall] of halls.entries()){
+ let a=document.createElement('button')
+ a.innerHTML=`<div><img alt="" src="room/thumb${i}.webp"></div><span>${i?hall.title:'八角塔'}</span>`
+ a.title='前往'+hall.title+'（'+(i+1)+'）';a.ariaLabel='前往'+hall.title
+ a.onclick=()=>go(i);strip.append(a)
+}
+for(const hit of hits){
+  hit.item=works[keyIndex(hit.key)]
+  const btn=hit.btn=document.createElement('button')
+  btn.className='pin'+(hit.key==='248'?' model':'')+(seen.has(hit.key)?' read':'')
+  btn.hidden=true;btn.ariaLabel='查看'+hit.item.title
+  btn.innerHTML=`<i></i><span>${hit.item.title}</span>`
+  btn.onclick=e=>{e.stopPropagation();if(!suppress||e.detail===0)ui.detail(keyIndex(hit.key))}
+  pinBox.append(btn)
+}
+const principal=['248','01','76','image38','185','51','353','164','249']
+hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
+function projectPins(){
+ const occupied=[],sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch)
+ const f=h*.5/Math.tan(state.fov/2)
+ for(const hit of hits){
+    const {pos,normal,key,btn}=hit
+    let x=pos[0]-state.x,y=pos[1]-state.y,z=pos[2]-state.z
+    const model=key==='248'
+    if(model){
+      x=-state.x;y=1.255-state.y;z=.43-state.z
+    }
+    const fd=sy*x-cy*z,depth=fd*cp+y*sp,dist=Math.hypot(x,y,z),facing=-(normal[0]*x+normal[2]*z)/dist
+    let sx=w*.5+f*(cy*x+sy*z)/depth,syy=h*.5-f*(y*cp-fd*sp)/depth
+    hit.projected=[sx,syy,depth,dist]
+    let ok=depth>.27&&(model||facing>.207)&&sx>21&&sx<w-21&&syy>Math.min(88,h*.177)&&syy<h-(w<651&&h>540?145:Math.min(104,h*.165))
+    hit.selectable=ok
+    if(!ok||!showPins||(!model&&dist>6.6&&!principal.includes(key))||(!model&&dist>14.55&&state.zoom<1.1)){btn.hidden=true;continue}
+    if(!model){
+      // Suppress markers when the model occludes the lower showcases.
+      const t=(.43-state.z)/z
+      if(t>0&&t<1&&Math.abs(state.x+t*x)<1.8&&state.y+t*y<1.79){btn.hidden=true;continue}
+    }
+    if(!model&&dist>=6.6){syy+=Math.min(39,f*hit.h*.29/depth)}
+    if(!model&&dist<6.6){
+       syy+=Math.min(f*(hit.h*.262)/depth,57)
+    }
+    const threshold=w<650?49:62
+    if(occupied.some(o=>Math.hypot(sx-o[0],syy-o[1])<threshold)){btn.hidden=true;continue}
+    occupied.push([sx,syy]);btn.hidden=false
+    btn.style.setProperty('--x',sx+'px');btn.style.setProperty('--y',syy+'px')
+    btn.style.setProperty('--offset',(clamp(sx,110,w-110)-sx)+'px')
+ }
+}
+function updateFov(){
+ const ratio=w/h
+ const base=Math.min(1.258,Math.max(Math.tan(PI/6),.496/ratio))
+ state.fov=Math.min(1.55*base+1,1.945,2*Math.atan(base/state.zoom))
+ $('#in').disabled=state.zoom>2.89;$('#out').disabled=state.zoom<.72
+}
+function draw(fast=false){
+ updateFov()
+ if(mode==='live')renderer(state,w,h,fast)
+ else if(mode==='still'&&!area.classList.contains('waiting'))pano.draw(state,w,h,fast)
+ projectPins()
+}
+function refresh(){
+ if(frame)return
+ frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),115)})
+}
+function onResize(){
+ w=area.clientWidth;h=area.clientHeight
+ draw()
+}
+new ResizeObserver(onResize).observe(area)
+function zoom(amount){
+ state.zoom=clamp(amount,.7,2.9)
+ refresh()
+}
+function touched(){$('#tip').classList.add('gone');$('#ground').hidden=true}
+function resetPosition(i){
+ let [x,y,z,yaw,pitch]=stations[i]
+ return {x,y,z,yaw:yaw*rads,pitch,zoom:1}
+}
+function cancelTravel(){
+ stamp++;active=false;area.classList.remove('moving')
+}
+function inModel(x,z){return Math.abs(x)<2.22&&z>-.92&&z<1.78}
+function legal(x,z){
+ if(Math.abs(x)>4.83||z<-6.74||z>6.75||inModel(x,z))return false
+ if(Math.abs(x)>3.79&&Math.abs(Math.abs(z)-3.47)<2.09)return false
+ if(z>6.08&&Math.abs(Math.abs(x)-3.36)<1.02)return false
+ if(z>6.26&&Math.abs(Math.abs(x)-2.08)<.71)return false
+ if(z<-6.08&&Math.abs(Math.abs(x)-2.95)<.81)return false
+ return true
+}
+function move(x,z){
+ if(legal(x,z)){state.x=x;state.z=z}
+ else if(legal(x,state.z))state.x=x
+ else if(legal(state.x,z))state.z=z
+}
+function smoothTo(target,ms=780){
+ cancelTravel()
+ const start=performance.now(),token=stamp,old={...state}
+ let d=target.yaw-old.yaw
+ d=Math.atan2(Math.sin(d),Math.cos(d))
+ let points=[old,target]
+ const blocked=(p,q)=>Array.from({length:35},(_,k)=>k/34).some(t=>inModel(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t))
+ if(blocked(old,target)){
+   let sign=Math.sign(old.x+target.x)||1
+   let corners=[{x:sign*2.53,z:2.06},{x:sign*2.53,z:-1.23}]
+   if(old.z<target.z)corners.reverse()
+   for(const q of corners)if(blocked(points.at(-2),target)&&!blocked(points.at(-2),q))points.splice(-1,0,q)
+ }
+ const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.z-points[i].z))
+ const len=lengths.reduce((a,b)=>a+b,0)
+ function travel(now){
+  if(stamp!==token)return
+  const t=reduced?1:clamp((now-start)/ms,0,1),e=t*t*(3-2*t)
+  let distance=e*len,j=0
+  while(j<lengths.length-1&&distance>lengths[j]){distance-=lengths[j];j++}
+  const s=distance/Math.max(.0001,lengths[j])
+  for(let k of ['x','z'])state[k]=points[j][k]+(points[j+1][k]-points[j][k])*s
+  for(let k of ['pitch','zoom','y'])state[k]=old[k]+(target[k]-old[k])*e
+  state.yaw=old.yaw+d*e
+  draw(t<1)
+  if(t<1)requestAnimationFrame(travel)
+  else{Object.assign(state,target);area.classList.remove('moving');active=false;draw()}
+ }
+ area.classList.add('moving');active=true
+ requestAnimationFrame(travel)
+}
+let loadSeq=0
+async function go(i,initial=false){
+ if(pop.open)pop.close()
+ if(!initial)touched()
+ cancelTravel()
+ current=(i+6)%6
+ updateHeading()
+ let here=current,seq=++loadSeq
+ let target=resetPosition(current)
+ if(mode==='live'&&!initial){smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
+ Object.assign(state,target);projectPins()
+ if(mode==='live'){draw();return}
+ area.classList.add('waiting')
+ try{
+   await pano.load(here,()=>seq===loadSeq&&mode!=='live')
+   if(mode==='live'||seq!==loadSeq)return
+   area.classList.remove('waiting');mode='still';draw();area.dataset.view=mode
+ }catch{if(mode!=='live')say('全景載入失敗，可從館藏圖錄看展品')}
+ finally{if(seq===loadSeq)area.classList.remove('waiting')}
+}
+async function init(){
+ Object.assign(state,resetPosition(0));updateHeading();projectPins()
+ let fallback=setTimeout(()=>{if(mode==='loading')go(current,true)},2200)
+ try{
+   const {realScene}=await import('./renderer.js')
+   renderer=await realScene(canvas,data)
+   clearTimeout(fallback);mode='live';draw();area.dataset.view=mode;area.classList.remove('waiting')
+ }catch(e){
+   clearTimeout(fallback);if(mode!=='still'){mode='still';await go(current,true)}
+ }
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();mode='still';go(current,true)})
+$('#home').onclick=()=>go(0)
+$('#reset').onclick=()=>go(current)
+$('#in').onclick=()=>zoom(state.zoom*1.22)
+$('#out').onclick=()=>zoom(state.zoom/1.22)
+$('#markers').onclick=e=>{
+ showPins=!showPins;const b=e.currentTarget
+ b.innerHTML=icon(showPins?'spot':'hidden');b.title=b.ariaLabel=showPins?'隱藏展品光點':'顯示展品光點'
+ b.setAttribute('aria-pressed',String(showPins));projectPins()
+}
+const full=$('#full')
+if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)full.hidden=true
+full.onclick=async()=>{
+ try{
+  const elem=document.documentElement
+  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else await (elem.requestFullscreen||elem.webkitRequestFullscreen).call(elem)
+ }catch{say('此瀏覽器無法切換全螢幕')}
+}
+for(let type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{
+ const on=!!(document.fullscreenElement||document.webkitFullscreenElement);full.title=full.ariaLabel=on?'退出全螢幕':'全螢幕';full.innerHTML=icon(on?'small':'full')
+})
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>ui[b.dataset.action]())
+function findHit(x,y){
+ // Pick against the actual wall and table planes, including foreshortening.
+ const d=direction(x,y)
+ let near=999,selected
+ for(const item of hits){
+  let [px,py,pz]=item.pos
+  if(item.key==='248'){
+    let a=0,b=200
+    for(const [v,dir,lo,hi] of [[state.x,d.x,-1.91,1.91],[state.y,d.y,0,1.95],[state.z,d.z,-.52,1.38]]){
+      let m=(lo-v)/dir,n=(hi-v)/dir
+      a=Math.max(a,Math.min(m,n));b=Math.min(b,Math.max(m,n))
+    }
+    if(a<b&&a>0&&a<near){near=a;selected=item}
+    continue
+  }
+  const side=Math.abs(item.normal[0])>.75
+  let distance=side?(px-state.x)/d.x:(pz-state.z)/d.z
+  let horizontal=side?state.z+d.z*distance-pz:state.x+d.x*distance-px
+  if(distance>.015&&distance<near&&Math.abs(horizontal)<item.w*.54&&Math.abs(state.y+d.y*distance-py)<item.h*.57){near=distance;selected=item}
+ }
+ return selected
+}
+function direction(x,y){
+ let u=(2*x-w)/h*Math.tan(state.fov/2),v=(1-2*y/h)*Math.tan(state.fov/2)
+ let a=Math.cos(state.pitch)-v*Math.sin(state.pitch)
+ return {x:a*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-a*Math.cos(state.yaw)+u*Math.sin(state.yaw)}
+}
+function ground(x,y){
+ const d=direction(x,y)
+ if(mode!=='live'||d.y>=-.08)return
+ const t=-state.y/d.y,gx=state.x+t*d.x,gz=state.z+t*d.z
+ if(legal(gx,gz))return {x:gx,z:gz}
+}
+let pointers=new Map(),dragged=false,suppress=false,startX=0,startY=0,dragX=0,dragY=0,pinch=1,initialZoom=1
+function span(){let [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+area.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return
+ cancelTravel();$('#ground').hidden=true
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ area.setPointerCapture(e.pointerId)
+ if(pointers.size===1){
+  suppress=false;dragged=false;startX=dragX=e.clientX;startY=dragY=e.clientY
+ }else if(pointers.size===2){pinch=span();initialZoom=state.zoom;dragged=true}
+})
+area.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId)){
+  if(e.pointerType!=='mouse'||active)return
+  let hover=findHit(e.clientX,e.clientY),g=hover?null:ground(e.clientX,e.clientY),el=$('#ground')
+  area.style.cursor=hover?'pointer':g?'crosshair':'grab';el.hidden=!g
+  if(g){el.style.top=e.clientY+'px';el.style.left=e.clientX+'px'}
+  return
+ }
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ if(pointers.size>1){zoom(initialZoom*span()/pinch);return}
+ if(!dragged&&Math.hypot(e.clientX-startX,e.clientY-startY)<5)return
+ touched();dragged=true;area.classList.add('dragging');area.style.cursor='grabbing'
+ let scale=state.fov/h*1.17
+ state.yaw-=(e.clientX-dragX)*scale
+ state.pitch=clamp(state.pitch+(e.clientY-dragY)*scale,-1.405,1.415)
+ dragX=e.clientX;dragY=e.clientY;refresh()
+})
+function end(e){
+ if(!pointers.has(e.pointerId))return
+ pointers.delete(e.pointerId)
+ if(pointers.size){const p=pointers.values().next().value;dragX=p.x;dragY=p.y;return}
+ area.classList.remove('dragging');area.style.cursor='grab';suppress=dragged
+ if(!dragged&&e.type==='pointerup'&&!area.classList.contains('waiting')){
+   const x=e.clientX,y=e.clientY
+   const pin=document.elementFromPoint(x,y)?.closest('.pin')
+   const hit=pin?hits.find(h=>h.btn===pin):findHit(x,y)
+   if(hit){touched();ui.detail(keyIndex(hit.key));return}
+   const pos=ground(x,y)
+   if(pos){touched();smoothTo({...state,...pos,y:1.77},720);return}
+   if(mode==='still'&&direction(x,y).y<-.12){
+     const d=direction(x,y),t=-state.y/d.y
+     let options=stations.map(([xx,yy,zz],i)=>({i,d:Math.hypot(xx-state.x-t*d.x,zz-state.z-t*d.z)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d)
+     if(options.length)go(options[0].i)
+   }
+ }
+}
+area.addEventListener('pointerup',end);area.addEventListener('pointercancel',end)
+area.addEventListener('pointerleave',()=>$('#ground').hidden=true)
+area.addEventListener('wheel',e=>{e.preventDefault();zoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false})
+let keys=new Set(),pressFrame=0,then=0
+function walk(t){
+ let dt=Math.min(.054,(t-then)/1000);then=t
+ if(pop.open||!keys.size){keys.clear();pressFrame=0;draw();return}
+ const delta=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+ state.yaw+=delta('arrowright','arrowleft')*dt*1.32
+ state.pitch=clamp(state.pitch+delta('arrowup','arrowdown')*dt*1.2,-1.405,1.415)
+ const f=delta('w','s')*dt*2.68,r=delta('d','a')*dt*2.68
+ if(mode==='live'&&(f||r)){
+   let c=Math.cos(state.yaw),s=Math.sin(state.yaw)
+   move(state.x+c*r+s*f,state.z+s*r-c*f)
+   state.y+=(1.77-state.y)*dt*3
+ }
+ draw(true);pressFrame=requestAnimationFrame(walk)
+}
+window.addEventListener('keydown',e=>{
+ if(pop.open||e.ctrlKey||e.metaKey||e.altKey)return
+ let k=e.key.toLowerCase()
+ if(/^[1-6]$/.test(k)){go(Number(k)-1);return}
+ if(k==='m'){ui.map();return}
+ if(k==='c'){ui.catalog();return}
+ if(k==='r'){go(current);return}
+ if(k==='+'||k==='='){zoom(state.zoom*1.12);return}
+ if(k==='-'){zoom(state.zoom/1.12);return}
+ if(!['arrowup','arrowdown','arrowright','arrowleft','w','a','s','d'].includes(k))return
+ e.preventDefault();touched();cancelTravel()
+ if(mode!=='live'&&k.length===1){if(!e.repeat)go(current+('wd'.includes(k)?1:-1));return}
+ keys.add(k);if(!pressFrame){then=performance.now();pressFrame=requestAnimationFrame(walk)}
+})
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
+window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
+init()
+
