@@ -48,7 +48,7 @@ function fallbackPins(){
  hotspots.forEach(el=>el.hidden=true);
  if(current>=0){const el=hotspots[current];el.hidden=false;el.style.left='50%';el.style.top=rect.height<600?'51%':'52%';return;}
  // The wide entrance view shows the closest cases and the far end.
- pos(3,13,45);pos(7,87,45);pos(1,33,49);pos(5,67,49);pos(8,50,47);
+ const entryCam=new T.PerspectiveCamera(68,1120/700,.06,50);entryCam.position.set(0,1.65,8.5);entryCam.lookAt(0,1.35,-7.5);entryCam.updateMatrixWorld();for(const i of [3,7,1,5,8]){const p=positions[i];let v=new T.Vector3(p.x,1.8,p.z).project(entryCam);pos(i,(v.x*.5+.5)*100,(-v.y*.5+.5)*100)}
 }
 function projectPins(){
  if(!world||!roomCam)return;
