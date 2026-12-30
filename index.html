@@ -9,12 +9,18 @@
 <link rel="icon" href="tower.svg">
 <link rel="preload" as="image" href="room/entry.webp">
 <link rel="preload" as="font" href="vendor/serif.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=film-1">
 </head>
 <body>
 <main id="museum" aria-label="淡江中學校史館虛擬展館">
  <div id="space" tabindex="0" aria-label="展館空間。拖曳環視，按數字一到六切換展區，點選光點查看展品。">
    <canvas id="view" aria-hidden="true"></canvas><canvas id="pano" aria-hidden="true"></canvas>
+   <div id="cinemaScreen" hidden role="group" aria-label="校史館影片放映牆">
+    <div id="wallMedia"><video id="historyFilm" src="media/century-tamsui.mp4" playsinline preload="none" poster="media/film-poster.webp" aria-label="百年淡江，從滬尾走向世界，60 秒紀錄影片"></video></div>
+    <button id="wallPlay" aria-label="在展牆播放校史影片" title="播放／暫停"><span class="play-disc">▶</span><span class="film-wall-label">百年淡江｜從滬尾走向世界<br><small>點擊播放 · 01:00</small></span></button>
+    <button id="wallExpand" aria-label="放大觀看校史影片" title="放大觀看"><i data-icon="full"></i></button>
+    <span id="wallFilmStatus" role="status" hidden></span>
+   </div>
    <div id="pins"></div><div id="ground" hidden></div>
  </div>
  <div id="shade"></div>
@@ -32,6 +38,7 @@
    <button class="circle" id="full" title="全螢幕" aria-label="全螢幕"><i data-icon="full"></i></button>
   </nav>
  </header>
+ <button id="filmShortcut" type="button" title="開啟校史館影片放映" aria-label="放大觀看百年淡江校史影片"><span class="shortcut-play">▶</span><span><strong>校史影片</strong><small>百年淡江 · 1 分鐘</small></span></button>
  <a id="artifactWing" href="artifacts.html"><span>新展區</span><strong>器物與時光</strong><small>9 件立體文物 · 進入典藏室　↗</small></a>
  <div id="lower">
   <section id="heading">
@@ -50,8 +57,13 @@
  </div>
  <div id="status" role="status" aria-live="polite"></div>
  <dialog id="popup" aria-labelledby="popTitle"></dialog>
+ <dialog id="filmDialog" aria-labelledby="filmTitle">
+   <div class="film-heading"><div><small>八角塔序廳 · 校史影片</small><h2 id="filmTitle">百年淡江｜從滬尾走向世界</h2></div><button id="closeFilm" type="button" aria-label="關閉影片"><i data-icon="close"></i></button></div>
+   <div id="largeFilm"></div><p id="filmMessage" role="status"></p>
+   <div class="film-footer"><span>淡江中學校史紀錄 · 60 秒</span><button id="backToWall">返回展牆</button></div>
+ </dialog>
 </main>
 <noscript>請開啟 JavaScript 以進入互動展館，或直接參閱<a href="https://tms.howard.taipei/history/">淡江中學校史館</a>。</noscript>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=film-1"></script>
 </body>
 </html>

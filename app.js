@@ -1,7 +1,8 @@
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
-import {createPano} from './panorama.js'
-import {setupPanels} from './panels.js'
+import {createPano} from './panorama.js?v=film-1'
+import {setupPanels} from './panels.js?v=film-1'
+import {setupCinema} from './cinema.js?v=film-1'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -10,7 +11,11 @@ const PI=Math.PI,rads=PI/180,tau=PI*2
 const keyIndex=k=>works.findIndex(o=>o.key===k)
 const num=n=>String(n).padStart(2,'0')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(url=>fetch(url).then(r=>r.json())))
+async function fetchJSON(url){
+ try{const r=await fetch(url);if(!r.ok)throw Error(url);return await r.json()}
+ catch{const r=await fetch(url+'?retry=1',{cache:'reload'});if(!r.ok)throw Error(url);return r.json()}
+}
+const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetchJSON))
 const {hits,stations}=data
 let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
 const state={x:0,y:2,z:6,yaw:0,pitch:0,fov:1,zoom:1}
@@ -27,6 +32,7 @@ function read(key){
   hits.find(h=>h.key===key)?.btn.classList.add('read')
 }
 const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>mode,current:()=>current})
+const cinema=setupCinema({area,notice:say,isOtherDialogOpen:()=>pop.open})
 function updateHeading(){
   $('#title').textContent=halls[current].title
   $('#num').textContent=num(current+1)
@@ -44,12 +50,15 @@ for(const hit of hits){
   btn.className='pin'+(hit.key==='248'?' model':'')+(seen.has(hit.key)?' read':'')
   btn.hidden=true;btn.ariaLabel='查看'+hit.item.title
   btn.innerHTML=`<i></i><span>${hit.item.title}</span>`
-  btn.onclick=e=>{e.stopPropagation();if(!suppress||e.detail===0)ui.detail(keyIndex(hit.key))}
+  btn.onclick=e=>{e.stopPropagation();cinema.leave();touched();ui.detail(keyIndex(hit.key))}
   pinBox.append(btn)
 }
 const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(){
+ const ready=(mode==='live'||mode==='still')&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
+ cinema.render(state,w,h,ready);
+ if(!ready){for(const hit of hits)hit.btn.hidden=true;return}
  const occupied=[],sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch)
  const f=h*.5/Math.tan(state.fov/2)
  for(const hit of hits){
@@ -88,9 +97,14 @@ function updateFov(){
  $('#in').disabled=state.zoom>2.89;$('#out').disabled=state.zoom<.72
 }
 function draw(fast=false){
- updateFov()
- if(mode==='live')renderer(state,w,h,fast)
- else if(mode==='still'&&!area.classList.contains('waiting'))pano.draw(state,w,h,fast)
+ if(!(w>0&&h>0))return;
+ updateFov();
+ if(mode==='live'){
+   try{renderer(state,w,h,fast)}
+   catch(err){mode='loading';area.removeAttribute('data-view');go(current,true);return}
+ }else if(mode==='still'&&!area.classList.contains('waiting')){
+   try{pano.draw(state,w,h,fast)}catch{area.classList.add('load-failed');area.removeAttribute('data-view')}
+ }
  projectPins()
 }
 function refresh(){
@@ -101,7 +115,7 @@ function onResize(){
  w=area.clientWidth;h=area.clientHeight
  draw()
 }
-new ResizeObserver(onResize).observe(area)
+if('ResizeObserver' in window)new ResizeObserver(onResize).observe(area);else window.addEventListener('resize',onResize)
 function zoom(amount){
  state.zoom=clamp(amount,.7,2.9)
  refresh()
@@ -162,22 +176,24 @@ function smoothTo(target,ms=780){
 let loadSeq=0
 async function go(i,initial=false){
  if(pop.open)pop.close()
+ cinema.leave()
  if(!initial)touched()
  cancelTravel()
- current=(i+6)%6
+ current=((i%6)+6)%6
  updateHeading()
  let here=current,seq=++loadSeq
  let target=resetPosition(current)
  if(mode==='live'&&!initial){smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
- Object.assign(state,target);projectPins()
- if(mode==='live'){draw();return}
- area.classList.add('waiting')
+ if(mode==='live'){Object.assign(state,target);draw();return}
+ area.classList.add('waiting');area.classList.remove('load-failed');Object.assign(state,target);projectPins()
+ cinema.render(state,w,h,false)
  try{
    await pano.load(here,()=>seq===loadSeq&&mode!=='live')
    if(mode==='live'||seq!==loadSeq)return
    area.classList.remove('waiting');mode='still';draw();area.dataset.view=mode
- }catch{if(mode!=='live')say('全景載入失敗，可從館藏圖錄看展品')}
- finally{if(seq===loadSeq)area.classList.remove('waiting')}
+ }catch{
+   if(mode!=='live'&&seq===loadSeq){mode='still';area.classList.add('load-failed');area.removeAttribute('data-view');say('全景載入失敗，請重新選擇展區或查看館藏圖錄')}
+ }finally{if(seq===loadSeq){area.classList.remove('waiting');projectPins()}}
 }
 async function init(){
  Object.assign(state,resetPosition(0));updateHeading();projectPins()
@@ -185,12 +201,12 @@ async function init(){
  try{
    const {realScene}=await import('./renderer.js')
    renderer=await realScene(canvas,data)
-   clearTimeout(fallback);mode='live';draw();area.dataset.view=mode;area.classList.remove('waiting')
+   clearTimeout(fallback);mode='live';area.classList.remove('waiting','load-failed');draw();if(mode==='live')area.dataset.view=mode
  }catch(e){
    clearTimeout(fallback);if(mode!=='still'){mode='still';await go(current,true)}
  }
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();mode='still';go(current,true)})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();mode='loading';area.removeAttribute('data-view');go(current,true)})
 $('#home').onclick=()=>go(0)
 $('#reset').onclick=()=>go(current)
 $('#in').onclick=()=>zoom(state.zoom*1.22)
@@ -212,7 +228,7 @@ full.onclick=async()=>{
 for(let type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{
  const on=!!(document.fullscreenElement||document.webkitFullscreenElement);full.title=full.ariaLabel=on?'退出全螢幕':'全螢幕';full.innerHTML=icon(on?'small':'full')
 })
-document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>ui[b.dataset.action]())
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{cinema.leave();ui[b.dataset.action]()})
 function findHit(x,y){
  // Pick against the actual wall and table planes, including foreshortening.
  const d=direction(x,y)
@@ -228,6 +244,7 @@ function findHit(x,y){
     if(a<b&&a>0&&a<near){near=a;selected=item}
     continue
   }
+  if(item.normal[0]*d.x+item.normal[2]*d.z>=-.005)continue
   const side=Math.abs(item.normal[0])>.75
   let distance=side?(px-state.x)/d.x:(pz-state.z)/d.z
   let horizontal=side?state.z+d.z*distance-pz:state.x+d.x*distance-px
@@ -249,16 +266,17 @@ function ground(x,y){
 let pointers=new Map(),dragged=false,suppress=false,startX=0,startY=0,dragX=0,dragY=0,pinch=1,initialZoom=1
 function span(){let [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 area.addEventListener('pointerdown',e=>{
- if(e.button!==0)return
+ if(e.button!==0||e.target.closest('button,a,#cinemaScreen'))return
  cancelTravel();$('#ground').hidden=true
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
- area.setPointerCapture(e.pointerId)
+ try{area.setPointerCapture(e.pointerId)}catch{}
  if(pointers.size===1){
   suppress=false;dragged=false;startX=dragX=e.clientX;startY=dragY=e.clientY
  }else if(pointers.size===2){pinch=span();initialZoom=state.zoom;dragged=true}
 })
 area.addEventListener('pointermove',e=>{
  if(!pointers.has(e.pointerId)){
+  if(e.target.closest('#cinemaScreen,button')){$('#ground').hidden=true;return}
   if(e.pointerType!=='mouse'||active)return
   let hover=findHit(e.clientX,e.clientY),g=hover?null:ground(e.clientX,e.clientY),el=$('#ground')
   area.style.cursor=hover?'pointer':g?'crosshair':'grab';el.hidden=!g
@@ -283,7 +301,7 @@ function end(e){
    const x=e.clientX,y=e.clientY
    const pin=document.elementFromPoint(x,y)?.closest('.pin')
    const hit=pin?hits.find(h=>h.btn===pin):findHit(x,y)
-   if(hit){touched();ui.detail(keyIndex(hit.key));return}
+   if(hit){cinema.leave();touched();ui.detail(keyIndex(hit.key));return}
    const pos=ground(x,y)
    if(pos){touched();smoothTo({...state,...pos,y:1.77},720);return}
    if(mode==='still'&&direction(x,y).y<-.12){
@@ -293,13 +311,13 @@ function end(e){
    }
  }
 }
-area.addEventListener('pointerup',end);area.addEventListener('pointercancel',end)
+area.addEventListener('pointerup',end);area.addEventListener('pointercancel',end);area.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))end(e)})
 area.addEventListener('pointerleave',()=>$('#ground').hidden=true)
-area.addEventListener('wheel',e=>{e.preventDefault();zoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false})
+area.addEventListener('wheel',e=>{if(e.target.closest('#cinemaScreen'))return;e.preventDefault();zoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false})
 let keys=new Set(),pressFrame=0,then=0
 function walk(t){
  let dt=Math.min(.054,(t-then)/1000);then=t
- if(pop.open||!keys.size){keys.clear();pressFrame=0;draw();return}
+ if(pop.open||cinema.isOpen()||!keys.size){keys.clear();pressFrame=0;draw();return}
  const delta=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
  state.yaw+=delta('arrowright','arrowleft')*dt*1.32
  state.pitch=clamp(state.pitch+delta('arrowup','arrowdown')*dt*1.2,-1.405,1.415)
@@ -312,12 +330,13 @@ function walk(t){
  draw(true);pressFrame=requestAnimationFrame(walk)
 }
 window.addEventListener('keydown',e=>{
- if(pop.open||e.ctrlKey||e.metaKey||e.altKey)return
+ if(pop.open||cinema.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
  let k=e.key.toLowerCase()
  if(/^[1-6]$/.test(k)){go(Number(k)-1);return}
- if(k==='m'){ui.map();return}
- if(k==='c'){ui.catalog();return}
+ if(k==='m'){cinema.leave();ui.map();return}
+ if(k==='c'){cinema.leave();ui.catalog();return}
  if(k==='r'){go(current);return}
+ if(k==='v'){cinema.open();return}
  if(k==='+'||k==='='){zoom(state.zoom*1.12);return}
  if(k==='-'){zoom(state.zoom/1.12);return}
  if(!['arrowup','arrowdown','arrowright','arrowleft','w','a','s','d'].includes(k))return

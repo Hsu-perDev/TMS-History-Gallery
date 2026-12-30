@@ -79,7 +79,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
    <h3>環視與移動</h3>
    <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'?'點選木地板走到指定位置，也可以用 W、A、S、D 移動。':'這台裝置目前使用全景模式，點選地板可移到附近的觀景點，或用下方縮圖切換六個定點。'}按方向鍵轉動視角，按 R 回到目前展區的起點。</p>
    <h3>尋找展品</h3>
-   <p>點選發光圓點、相框或展櫃閱讀故事。再點一下照片就能放大，拖曳查看細節。點下方縮圖或按數字鍵 1 至 6 切換展區。</p>
+   <p>點選發光圓點、相框或展櫃閱讀故事。序廳綠色展牆可播放一分鐘校史影片，點選放大按鈕可使用完整播放器（鍵盤 V 也能開啟）。再點一下照片就能放大，拖曳查看細節。點下方縮圖或按數字鍵 1 至 6 切換展區。</p>
    <div class="actions"><a class="btn artifact-link" href="artifacts.html">進入文物典藏室</a><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>
    <details open><summary>關於展館與影像來源</summary>
    <p>這座線上展館取材自真樓的磚拱與埔頂校園。空間動線為虛擬策展設計，八角塔模型依史照示意重建，尺寸與顏色未經現地測繪。</p>

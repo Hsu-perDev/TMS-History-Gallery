@@ -34,7 +34,7 @@ function selectStop(i,opts={}){
  $('#inspect').hidden=!a; still.src='objects/room-'+(a?a.id:'entry')+'.webp';
  if(a)still.alt=a.name+'所在的立體展櫃';else still.alt='從入口望向典藏室兩側展櫃';
  railButtons.forEach((el,j)=>{el.classList.toggle('on',j===current);el.setAttribute('aria-current',String(j===current));mapButtons[j].classList.toggle('on',j===current)});
- if(a&&!opts.noScroll){const el=railButtons[current];rail.scrollTo({left:Math.max(0,el.offsetLeft-rail.offsetLeft-(rail.clientWidth-el.offsetWidth)/2),behavior:'smooth'})}
+ if(a&&!opts.noScroll){const el=railButtons[current],r=rail.getBoundingClientRect(),e=el.getBoundingClientRect();rail.scrollTo({left:Math.max(0,rail.scrollLeft+(e.left-r.left)-(r.width-e.width)/2),behavior:'smooth'})}
  if(roomLive){
    if(current<0)roomState={x:0,z:8.5,yaw:0,pitch:0};
    else{const p=positions[current];roomState={x:p.x+Math.sin(p.yaw)*2.8,z:p.z+Math.cos(p.yaw)*2.8,yaw:p.yaw,pitch:0}}
@@ -86,7 +86,7 @@ async function initRoom(){
  }catch(e){disableRoom();setMode()}
 }
 let roomPointer=null;
-room.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button>0)return;room.focus({preventScroll:true});roomPointer={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};room.setPointerCapture(e.pointerId);roomMoving=false});
+room.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button>0||roomPointer)return;room.focus({preventScroll:true});roomPointer={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};try{room.setPointerCapture(e.pointerId)}catch{}roomMoving=false});
 room.addEventListener('pointermove',e=>{
  if(roomPointer?.id!==e.pointerId)return;
  let dx=e.clientX-roomPointer.x,dy=e.clientY-roomPointer.y;
@@ -97,7 +97,7 @@ room.addEventListener('pointermove',e=>{
 room.addEventListener('pointerup',e=>{
  if(roomPointer?.id!==e.pointerId)return;
  let dx=e.clientX-roomPointer.startX;roomPointer=null;
- if(roomMoving){if(!roomLive&&Math.abs(dx)>45)selectStop(current<0?(dx<0?0:N-1):current+(dx<0?1:-1));return}
+ if(roomMoving){if(!roomLive&&Math.abs(dx)>45)selectStop(current<0?(dx<0?0:N-1):mod(current+(dx<0?1:-1),N));return}
  if(roomLive&&world){let r=room.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),roomCam);
   let closest=ray.intersectObjects(world.cases.map(c=>c.unit),true)[0];if(closest){let o=closest.object;while(o&&!world.cases.some(c=>c.unit===o))o=o.parent;const i=world.cases.findIndex(c=>c.unit===o);if(i>=0){selectStop(i);openObject(i);return}}
   // A click on the aisle moves toward it.
@@ -105,12 +105,14 @@ room.addEventListener('pointerup',e=>{
  }else if(current>=0)openObject(current);
 });
 room.addEventListener('pointercancel',()=>{roomPointer=null});
+room.addEventListener('lostpointercapture',e=>{if(roomPointer?.id===e.pointerId)roomPointer=null});
 room.addEventListener('keydown',e=>{
+ if(e.target.closest('button'))return;
  let key=e.key.toLowerCase();if(!['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','enter','home','r'].includes(key))return;
  e.preventDefault();
  if(key==='enter'&&current>=0){openObject(current);return}
  if(key==='r'||key==='home'){selectStop(-1);return}
- if(!roomLive){if(['arrowleft','a','arrowup','w'].includes(key))selectStop(current<0?N-1:current-1);else selectStop(current+1);return;}
+ if(!roomLive){if(['arrowleft','a','arrowup','w'].includes(key))selectStop(current<0?N-1:mod(current-1,N));else selectStop(current+1);return;}
  let dx=0,dz=0;
  if(key==='arrowleft')roomState.yaw+=.15;else if(key==='arrowright')roomState.yaw-=.15;
  else if(key==='arrowup'||key==='w'){dx=-Math.sin(roomState.yaw)*.46;dz=-Math.cos(roomState.yaw)*.46}
@@ -119,7 +121,7 @@ room.addEventListener('keydown',e=>{
  else if(key==='d'){dx=Math.cos(roomState.yaw)*.46;dz=-Math.sin(roomState.yaw)*.46}
  roomState.x=clamp(roomState.x+dx,-2.6,2.6);roomState.z=clamp(roomState.z+dz,-5.8,8.65);requestRoom();
 });
-$('#prevStop').onclick=()=>selectStop(current<0?N-1:current-1);
+$('#prevStop').onclick=()=>selectStop(current<0?N-1:mod(current-1,N));
 $('#nextStop').onclick=()=>selectStop(current+1);
 $('#home').onclick=()=>selectStop(-1);
 $('#inspect').onclick=()=>{if(current>=0)openObject(current)};
@@ -152,6 +154,7 @@ function sizeModel(){
  viewerWorld.camera.updateProjectionMatrix();requestModel();
 }
 function showModelSurface(){
+ stage.classList.toggle('photo-mode',photoMode);
  poster.hidden=photoMode||viewerLive||atlasReady;
  spin.hidden=photoMode||viewerLive||!atlasReady;
  modelCanvas.hidden=photoMode||!viewerLive;
@@ -177,7 +180,7 @@ function loadPhoto(k){
  Array.from($('#photoAlternates').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===k)));
 }
 function openObject(i){
- objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();
+ objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();pointerMap.clear();viewerLive=false;
  viewed.add(a.id);try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
  text('objectCat',a.cat);text('objectTitle',a.name);text('objectDate',a.date);
  text('objectType',a.held?'原館記載館藏 · 參考史照重建':'原館史料 · 歷史形態示意');
@@ -189,12 +192,15 @@ function openObject(i){
  spinnerReset(a);
  if(!dialog.open){dialog.showModal();dialog.scrollTop=0;}$('.object-info').scrollTop=0;
  showModelSurface();
- const load=new Image();load.onload=()=>{if(v!==atlasVersion)return;spin.style.backgroundImage='url("'+load.src+'")';atlasReady=true;showModelSurface()};load.src=picture(a.id,'spin');
+ const load=new Image();let retried=false;
+ load.onload=()=>{if(v!==atlasVersion)return;spin.style.backgroundImage='url("'+load.src+'")';atlasReady=true;showModelSurface()};
+ load.onerror=()=>{if(v!==atlasVersion)return;if(!retried){retried=true;load.src=picture(a.id,'spin')+'?retry=1'}else if(!viewerLive)text('viewerStatus','立體視角暫時無法載入，可觀看模型封面或原館照片')};
+ load.src=picture(a.id,'spin');
  requestAnimationFrame(()=>{if(v===atlasVersion&&dialog.open)startViewer(a.id)});
 }
 function spinnerReset(a){poster.src=picture(a.id,'poster');poster.alt=a.name+'的立體模型';spin.style.backgroundImage='none'}
 function close(){stopAuto();dialog.close()}
-dialog.addEventListener('close',stopAuto);
+dialog.addEventListener('close',()=>{stopAuto();pointerMap.clear()});
 dialog.addEventListener('cancel',stopAuto);
 $('#closeObject').onclick=close;
 $('#locateObject').onclick=()=>{selectStop(objIndex);close()};
@@ -213,10 +219,10 @@ $('#resetView').onclick=()=>{stopAuto();angle=.26;tilt=artifacts[objIndex]?.id==
 $('#autoTurn').onclick=()=>{if(auto){stopAuto();return}$('#autoTurn').setAttribute('aria-pressed','true');$('#autoTurn').textContent='停止旋轉';auto=setInterval(()=>rotate(viewerLive?.037:TAU/12),viewerLive?40:500)};
 const pointerMap=new Map();let pinchStart=0,pinchZoom=1;
 const dist=()=>{const [a,c]=[...pointerMap.values()];return Math.max(1,Math.hypot(a.x-c.x,a.y-c.y))};
-stage.addEventListener('pointerdown',e=>{if(photoMode||e.button>0)return;stopAuto();stage.setPointerCapture(e.pointerId);pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size===2){pinchStart=dist();pinchZoom=zoom}});
+stage.addEventListener('pointerdown',e=>{if(photoMode||e.button>0)return;stopAuto();try{stage.setPointerCapture(e.pointerId)}catch{}pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size===2){pinchStart=dist();pinchZoom=zoom}});
 stage.addEventListener('pointermove',e=>{if(!pointerMap.has(e.pointerId)||photoMode)return;let last=pointerMap.get(e.pointerId),dx=e.clientX-last.x,dy=e.clientY-last.y;pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointerMap.size>=2){setZoom(pinchZoom*dist()/pinchStart);return}angle=mod(angle-dx*.009,TAU);tilt=clamp(tilt+dy*.006,-.75,1.25);requestModel()});
 function up(e){pointerMap.delete(e.pointerId)}
-stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);stage.addEventListener('lostpointercapture',up);window.addEventListener('blur',()=>{pointerMap.clear();roomPointer=null});
 stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0012))}},{passive:false});
 stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setZoom(zoom*1.2);else if(k==='-')setZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
 selectStop(-1);initRoom();
