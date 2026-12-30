@@ -1,3 +1,4 @@
+import {artifacts} from './objects-data.js';
 export const source='https://tms.howard.taipei/history/';
 export const halls=[
  {title:'八角塔序廳',en:'THE OCTAGONAL TOWER',intro:'從模型中央最高的塔頂往兩側看，屋頂一路降低，到了翼塔又升起來。這是 1925 年淡水中學新校舍的輪廓。點開模型，對照老照片裡的前庭。'},
@@ -39,3 +40,6 @@ export const works=[
  ['353',5,'女學院的夏季校服','淡水女學院時期','制服紀錄','穿著淺色校服的學生在拱廊前合照。換到冬季照片，比一比衣服的深淺、長短，再看看背後的建築。在不同季節裡，哪些校園景物仍然認得出來？','353 夏季校服','352 冬季校服'],
  ['369',5,'淡水教會前的水兵領','女校時期','制服紀錄','紅磚階梯上，深色衣領在白色校服上特別顯眼。淡水教會曾多次成為女校學生合照的背景。從衣領與領巾的變化，也能讀出校服沿革。','369 淡水教會前的合影']
 ].map(([key,hall,title,period,type,story,...pictures])=>({key,hall,title,period,type,story,pics:pictures.map(str=>({id:str.split(' ')[0],caption:str.slice(str.indexOf(' ')+1)}))}));
+
+// Photo records added to the searchable archive alongside the new 3D artifacts.
+for(const [id,hall] of [['chair',1],['cup',3],['uniform',5],['patch',4]]){const a=artifacts.find(o=>o.id===id);works.push({key:a.pics[0][0],hall,title:a.name,period:a.date,type:a.cat,story:a.story,pics:a.pics.map(([id,caption])=>({id,caption}))})}

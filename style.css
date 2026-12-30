@@ -290,3 +290,15 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
  #tip{top:-58px}.zoom{margin:0}
 }
 @media(max-height:770px) and (min-width:851px){#tip{position:relative;top:5px}}
+
+/* Dedicated artifact wing, on the original museum entrance. */
+#artifactNav{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#f8dfaa;font:600 13px/1.2 system-ui,sans-serif;border:1px solid #d6ac6188;background:#664a2bb8;border-radius:4px;padding:10px 13px;white-space:nowrap}
+#artifactNav:hover,#artifactWing:hover{background:#997645e8;color:white}
+#artifactWing{position:absolute;top:110px;right:32px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:270px;padding:16px 20px;border:1px solid #e1bc75b5;border-radius:5px;background:linear-gradient(120deg,#302013e8,#5e4126c7);color:#fff3da;box-shadow:0 8px 35px #0004;text-decoration:none}
+#artifactWing span{color:#ebc88b;letter-spacing:.16em;font-size:10px}
+#artifactWing strong{font-family:serif;font-size:20px;letter-spacing:.06em}
+#artifactWing small{color:#f6e6c3;font-size:11px;white-space:nowrap}
+#popup .btn.artifact-link{background:#7b562e;color:#fff3df;text-decoration:none;border-color:#7b562e;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:650px){#artifactNav{font-size:11px;padding:9px 7px}#artifactWing{top:76px;right:12px;padding:10px 12px;gap:4px}#artifactWing span{font-size:9px}#artifactWing strong{font-size:15px}#artifactWing small{font-size:9px}}
+@media(max-width:360px){#artifactNav{font-size:10px;padding:8px 4px}#artifactWing{right:8px;top:65px}}
+@media(max-height:540px){#artifactWing{top:56px;right:12px;padding:8px 11px;gap:3px}#artifactWing strong{font-size:14px}#artifactWing small{font-size:10px}}

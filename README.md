@@ -1,8 +1,14 @@
 # 淡江中學校史館｜線上虛擬博物館
 
-[進入虛擬展館](https://tms-history-gallery.zestyimpala16.chatgpt.site)（限獲授權的帳號） · [參考館藏](https://tms.howard.taipei/history/)
+[進入虛擬展館](https://hsu-perdev.github.io/TMS-History-Gallery/) · [文物典藏室](https://hsu-perdev.github.io/TMS-History-Gallery/artifacts.html) · [參考館藏](https://tms.howard.taipei/history/)
 
 從八角塔序廳出發，拖曳畫面環視展場，點選光點就能放大照片、閱讀展品故事。從「展區地圖」或按數字鍵 1–6 切換展區，也可以從「館藏圖錄」搜尋展品。
+
+## 器物與時光 · 文物典藏室
+
+新增可自由環視或定點移動的立體典藏室，九座展櫃對應九件歷史器物。每件可開啟 360° 模型、縮放並切換至原館參考影像。裝置不支援 WebGL 時，可使用相同幾何重建預先渲染的十二個角度。
+
+所有模型皆依原館公開史料重建，並非實物掃描或正式尺寸測繪。各展品分別標註原館記載的館藏、歷史形態示意與無法確認的部分。
 
 ## 在本機開啟
 
@@ -16,6 +22,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## 檔案導覽
 
+- `artifacts.html`、`artifacts.js`、`artifacts.css`、`museum-models.js`、`artifacts-engine.js`、`objects-data.js`、`objects/` 負責典藏室、模型建構與替代視角。
 - `collection.js`、`sources.json`、`art/` 存放展區資料、史料出處與文物影像。
 - `renderer.js`、`room/` 存放立體場景程式、模型與材質。
 - `panorama.js`、`panos/` 負責六個展區的全景模式。

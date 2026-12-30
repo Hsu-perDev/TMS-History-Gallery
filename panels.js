@@ -1,3 +1,4 @@
+import {artifactMap} from './objects-data.js';
 import {halls,works,source} from './collection.js'
 import {icon} from './icons.js'
 const norm=n=>String(n).padStart(2,'0')
@@ -79,7 +80,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
    <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'?'點選木地板走到指定位置，也可以用 W、A、S、D 移動。':'這台裝置目前使用全景模式，點選地板可移到附近的觀景點，或用下方縮圖切換六個定點。'}按方向鍵轉動視角，按 R 回到目前展區的起點。</p>
    <h3>尋找展品</h3>
    <p>點選發光圓點、相框或展櫃閱讀故事。再點一下照片就能放大，拖曳查看細節。點下方縮圖或按數字鍵 1 至 6 切換展區。</p>
-   <div class="actions"><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>
+   <div class="actions"><a class="btn artifact-link" href="artifacts.html">進入文物典藏室</a><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>
    <details open><summary>關於展館與影像來源</summary>
    <p>這座線上展館取材自真樓的磚拱與埔頂校園。空間動線為虛擬策展設計，八角塔模型依史照示意重建，尺寸與顏色未經現地測繪。</p>
    <p>館藏圖像與史料出自${ext(source,'新北市私立淡江高級中學校史館')}。本站重新撰寫導覽文字，將照片編排於立體場景中。除另有標示外，改編內容採${ext(cc,'創用 CC 姓名標示－非商業性－相同方式分享 4.0')}授權。部分影像權利歸原權利人，另行使用前請向原館確認。</p>
@@ -101,6 +102,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
    if(!restore){filter=which;term='';scroll=0}
    render('catalog',`<div class="content"><header><div>${heading('ARCHIVE','館藏圖錄')}</div>
     <label class="search">${icon('search')}<input type="search" id="query" aria-label="搜尋館藏" placeholder="搜尋展品、人物或年份"></label></header>
+    <div class="actions"><a class="btn artifact-link" href="artifacts.html">文物典藏室 · 9 件 3D 器物</a></div>
     <div class="filters">${['全部',...halls.map(o=>o.title)].map((title,i)=>`<button class="filter" data-hall="${i-1}">${title}</button>`).join('')}<span id="progress">已看 ${seen.size} / ${works.length}</span></div></div>
     <div id="results"></div>`)
    $('#query').value=term
@@ -127,7 +129,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
       <h2 id="popTitle">${o.title}</h2>
       <div class="meta">${o.period}<em></em>${o.type}</div>
       <p class="copy">${o.story}</p>
-      <div class="actions">${listen}<button class="btn" id="locate">${icon('location')}前往展區</button><button class="btn" id="allWorks">${origin?'返回圖錄':'館藏圖錄'}</button></div>
+      <div class="actions">${artifactMap[o.key]?`<a class="btn artifact-link" href="artifacts.html#${artifactMap[o.key]}">360° 檢視器物</a>`:""}${listen}<button class="btn" id="locate">${icon('location')}前往展區</button><button class="btn" id="allWorks">${origin?'返回圖錄':'館藏圖錄'}</button></div>
       <div class="credits"><span>影像來源　${ext(sourceLink,'淡江中學校史館')}</span>${ext(cc,'CC BY-NC-SA 4.0')}</div>
       ${group.length>1?`<div class="pager"><button id="last">上一件</button><span>${norm(place+1)}　/　${norm(group.length)}</span><button id="following">下一件</button></div>`:''}
      </div></article>`,origin?()=>catalog(-1,true):()=>pop.close())
