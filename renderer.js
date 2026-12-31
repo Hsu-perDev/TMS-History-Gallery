@@ -45,7 +45,7 @@ void main(){
   color=mix(color,vec3(1.)-.16/(1.+max(color-.84,vec3(0.))*6.25),step(vec3(.84),color));
   gl_FragColor=vec4(color,opacity);
 }`
-export async function realScene(canvas,model){
+export async function realScene(canvas,model,video){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'})||canvas.getContext('webgl',{alpha:false,antialias:true})
  if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)throw Error('Use panorama')
  const engine=new T.WebGLRenderer({canvas,context:gl,antialias:true})
@@ -110,7 +110,17 @@ export async function realScene(canvas,model){
   const b=new T.Mesh(plane,glowMat);b.position.set(x,3.968,z);lanterns.add(b)
  }
  room.add(lanterns)
- return function draw(state,w,h,fast){
+ // A real geometry plane inset inside the brass trim; opaque architecture and the
+ // miniature now depth-occlude the video automatically.
+ const filmTex=new T.VideoTexture(video);filmTex.colorSpace=T.NoColorSpace;filmTex.minFilter=T.LinearFilter;filmTex.magFilter=T.LinearFilter;filmTex.generateMipmaps=false;
+ const posterTex=await loader.loadAsync('media/film-poster.webp');posterTex.colorSpace=T.NoColorSpace;
+ const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
+ const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
+ const personTexture=await loader.loadAsync('guide/su-wenkui-walk.webp');personTexture.colorSpace=T.NoColorSpace;personTexture.repeat.set(1/8,1/6);personTexture.minFilter=T.LinearFilter;personTexture.magFilter=T.LinearFilter;personTexture.generateMipmaps=false;
+ const personMat=new T.SpriteMaterial({map:personTexture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
+ const person=new T.Sprite(personMat);person.scale.set(2.10*208/352,2.10,1);person.center.set(.5,.5);room.add(person);person.visible=false;
+ let mirrorKey='',videoMap=false;
+ return function draw(state,w,h,fast,avatar){
    let ratio=Math.min(fast?1.1:1.85,devicePixelRatio||1,Math.sqrt((fast?1300000:3650000)/(w*h)))
    let rw=Math.round(w*ratio),rh=Math.round(h*ratio)
    if(canvas.width!==rw||canvas.height!==rh){
@@ -118,10 +128,12 @@ export async function realScene(canvas,model){
    }
    const {x,y,z,yaw,pitch,fov}=state;
    cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.updateProjectionMatrix()
-   ground.visible=false
-   cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ')
-   engine.setRenderTarget(mirror);engine.render(room,cam)
-   ground.visible=true
+   if(video.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
+   person.visible=!!avatar?.visible;if(person.visible){person.position.set(avatar.x,1.02,avatar.z);personTexture.offset.set(avatar.col/8,1-(avatar.row+1)/6)}
+   const key=[x,y,z,yaw,pitch,fov,rw,rh].join('/');
+   if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const visible=person.visible;person.visible=false;
+    cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);person.visible=visible;ground.visible=true}
+   
    cam.position.set(x,y,z);cam.rotation.set(pitch,-yaw,0,'YXZ')
    engine.setRenderTarget(null);engine.render(room,cam)
    if(failed)throw Error('Shader unsupported')

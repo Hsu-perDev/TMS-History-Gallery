@@ -113,3 +113,11 @@ dialog{margin:auto;border:1px solid #baa074;border-radius:10px;padding:0;max-hei
 }
 @media(max-width:375px){.collection-page header nav{gap:0}.collection-page header nav .main-return{font-size:10px;padding:7px 5px}.collection-page header nav #openHelp{display:none}.collection-page #heading h1{max-width:143px}.collection-page #controls button{width:33px}.collection-page #controls .zoom button{width:30px!important}}
 @media(max-height:540px) and (max-width:650px){.collection-page #lower{grid-template-columns:minmax(0,1fr) auto;gap:3px}.collection-page #heading h1{font-size:16px}.collection-page #strip button{min-height:36px}.collection-page #strip button div{width:58px}.collection-page .strip-arrow{height:36px}}
+
+/* Native 2304 px perspective at the selected stop; progressive worker for free look. */
+.collection-page #space[data-view="ready"]:not([data-painted="true"]) canvas{opacity:0}
+.collection-page #space[data-sharp="true"] canvas{opacity:0!important}
+.collection-page #space{background-image:url(objects/room-entry.webp?v=gallery4)}
+.collection-page .pin.read:after{background:#f2d496}
+.collection-page #space[data-view="ready"] canvas{transition:none}
+@media(max-width:650px){.collection-page #guideDock{left:12px}.collection-page #space #guideActor .guide-name{font-size:10px}.collection-page #heading h1{max-width:155px}}

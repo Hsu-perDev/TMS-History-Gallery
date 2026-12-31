@@ -1,8 +1,9 @@
+import {setupGuide} from './guide.js?v=guide4'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
 import {createPano} from './panorama.js?v=film-1'
 import {setupPanels} from './panels.js?v=film-1'
-import {setupCinema} from './cinema.js?v=hd-3'
+import {setupCinema} from './cinema.js?v=guide4'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -35,6 +36,7 @@ function read(key){
   hits.find(h=>h.key===key)?.btn.classList.add('read')
 }
 const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>mode,current:()=>current})
+const guide=setupGuide({area,kind:'hall',current:()=>current,go,beforeOpen:()=>cinema.leave(),afterClose:()=>{if(current===0)cinema.allow()},canOpen:()=>!pop.open&&!cinema.isOpen()})
 pop.addEventListener('close',()=>{if(current===0)cinema.allow()})
 
 function updateHeading(){
@@ -61,7 +63,8 @@ const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(){
  const ready=(mode==='live'||mode==='still')&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
- if(!ready&&current===0)cinema.preview(w,h);else cinema.render(state,w,h,ready);
+ if(!ready&&current===0)cinema.preview(w,h);else cinema.render(state,w,h,ready,current,mode);
+ guide.view(state,w,h,ready,mode);
  const portal=$('#collectionPortal');
  const sy0=Math.sin(state.yaw),cy0=Math.cos(state.yaw),sp0=Math.sin(state.pitch),cp0=Math.cos(state.pitch),f0=h*.5/Math.tan(state.fov/2);
  const px=3.7-state.x,py=2.32-state.y,pz=-5.6-state.z,fd0=sy0*px-cy0*pz,dp=fd0*cp0+py*sp0;
@@ -110,7 +113,7 @@ function draw(fast=false){
  if(!(w>0&&h>0))return;
  updateFov();
  if(mode==='live'){
-   try{renderer(state,w,h,fast)}
+   try{renderer(state,w,h,fast,guide.sprite())}
    catch(err){mode='loading';area.removeAttribute('data-view');go(current,true);return}
  }else if(mode==='still'&&!area.classList.contains('waiting')){
    try{pano.draw(state,w,h,fast)}catch{area.classList.add('load-failed');area.removeAttribute('data-view')}
@@ -205,11 +208,12 @@ async function go(i,initial=false){
  }finally{if(seq===loadSeq){area.classList.remove('waiting');projectPins()}}
 }
 async function init(){
- Object.assign(state,resetPosition(0));updateFov();updateHeading();projectPins()
+ const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
+ Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins()
  let fallback=setTimeout(()=>{if(mode==='loading')go(current,true)},2200)
  try{
-   const {realScene}=await import('./renderer.js')
-   renderer=await realScene(canvas,data)
+   const {realScene}=await import('./renderer.js?v=guide4')
+   renderer=await realScene(canvas,data,$('#historyFilm'))
    clearTimeout(fallback);mode='live';area.classList.remove('waiting','load-failed');draw();if(mode==='live')area.dataset.view=mode
  }catch(e){
    clearTimeout(fallback);if(mode!=='still'){mode='still';await go(current,true)}
@@ -326,7 +330,7 @@ area.addEventListener('wheel',e=>{if(e.target.closest('#cinemaScreen'))return;e.
 let keys=new Set(),pressFrame=0,then=0
 function walk(t){
  let dt=Math.min(.054,(t-then)/1000);then=t
- if(pop.open||cinema.isOpen()||!keys.size){keys.clear();pressFrame=0;draw();return}
+ if(pop.open||cinema.isOpen()||guide.isOpen()||!keys.size){keys.clear();pressFrame=0;draw();return}
  const delta=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
  state.yaw+=delta('arrowright','arrowleft')*dt*1.32
  state.pitch=clamp(state.pitch+delta('arrowup','arrowdown')*dt*1.2,-1.405,1.415)
@@ -339,7 +343,7 @@ function walk(t){
  draw(true);pressFrame=requestAnimationFrame(walk)
 }
 window.addEventListener('keydown',e=>{
- if(pop.open||cinema.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
+ if(pop.open||cinema.isOpen()||guide.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
  let k=e.key.toLowerCase()
  if(/^[1-6]$/.test(k)){go(Number(k)-1);return}
  if(k==='m'){cinema.leave();ui.map();return}
@@ -356,4 +360,5 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
 init()
+setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';area.removeAttribute('data-view');go(current,true)}}},84)
 

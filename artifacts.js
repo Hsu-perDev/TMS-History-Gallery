@@ -1,6 +1,7 @@
+import {setupGuide} from './guide.js?v=guide4'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=hd-3';
+import {makePanorama} from './collection-panorama.js?v=guide4';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -18,7 +19,8 @@ const text=(id,val)=>byId(id).textContent=val;
 const b=(className,html,fn)=>{let el=document.createElement('button');el.className=className;el.innerHTML=html;el.type='button';el.onclick=fn;return el};
 const strip=$('#strip'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[],indexButtons=[];
 function say(message){text('status',message);$('#status').classList.add('on');clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').classList.remove('on'),2400)}
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(ready)refresh()});
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(ready)draw(false)},quality=>{if(ready){if(room.dataset.painted!=='true')room.dataset.painted='true';if(room.dataset.quality!==quality)room.dataset.quality=quality}});
+const guide=setupGuide({area:room,kind:'collection',current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
  const n=nodes[i],el=b('',`<div><img src="objects/thumb-${n.id}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
  el.ariaLabel=i===0?'回到典藏室入口':'前往'+artifacts[i-1].name+'展櫃';el.title=el.ariaLabel;strip.append(el);railButtons.push(el);
@@ -48,30 +50,36 @@ function projectPins(){
  const px=width*.5+f*(cy*dx+sy*dz)/depth,py=height*.5-f*(dy*cp-fd*sp)/depth;
  portal.hidden=!(ready&&depth>.25&&px>68&&px<width-68&&py>100&&py<height-155);
  if(!portal.hidden){portal.style.left=px+'px';portal.style.top=py+'px'}
+ const lower=$('#lower').getBoundingClientRect().top;
  const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-state.x,c.z-state.z)})).sort((a,b)=>a.dist-b.dist);
  for(const {c,i,dist} of order){
    const el=hotspots[i],x=c.x-state.x,y=1.86-state.y,z=c.z-state.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
    const front=(c.x-state.x)*Math.sin(c.yaw)+(state.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
-   const lower=$('#lower').getBoundingClientRect().top;
    const ok=ready&&showPins&&depth>.30&&dist<12.9&&front>0&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
    el.hidden=!ok;if(!ok)continue;
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function draw(fast=false){if(!width||!height)return;updateFov();if(ready){pano.draw(state,width,height,fast);projectPins()}}
+function draw(fast=false){if(!width||!height)return;updateFov();guide.view(state,width,height,ready,'still');
+ if(ready){
+ // Use the native, single-perspective render at matching station orientation:
+ // avoid resampling the spherical image, even at high display pixel density.
+ const n=nodes[current],ratio=width/height,sharp=ratio>=.92&&ratio<=1.777&&Math.abs(state.yaw-n.yaw)<.0001&&Math.abs(state.pitch-n.pitch)<.0001&&Math.abs(state.zoom-1)<.001;
+ if(room.dataset.sharp!==String(sharp))room.dataset.sharp=String(sharp);pano.draw(state,width,height,fast);projectPins()
+ }}
 function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),125)})}
 function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
 function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
 function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
-function prefetchNext(i){stopPrefetch();if(matchMedia('(max-width:650px)').matches||navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
+function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
 async function go(i,initial=false){
  const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
  if(!initial)touched();
- updateHeading(next);ready=false;room.classList.add('waiting');room.classList.remove('load-failed');room.removeAttribute('data-view');
+ updateHeading(next);ready=false;room.classList.add('waiting');room.classList.remove('load-failed');room.removeAttribute('data-view');delete room.dataset.painted;delete room.dataset.sharp;guide.view(state,width,height,false,'still');
  // Show the new viewpoint's light, small still straight away, while the 360° texture decodes.
- room.style.backgroundImage=`url("objects/room-${nodes[next].id}.webp")`;
+ room.style.backgroundImage=`url("objects/room-${nodes[next].id}.webp?v=gallery4")`;
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);viewTimer=setTimeout(()=>{if(seq===loadSeq)$('#loadingRoom').hidden=false},250);
  try{

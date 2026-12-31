@@ -1,0 +1,27 @@
+import {projectFrame} from './pano-core.js';
+let token=0,active=null,loaders=[],out,ctx,frame;
+self.onmessage=async e=>{
+ const v=e.data;
+ if(v.type==='begin'){token=v.token;for(const a of loaders)a.abort();loaders=[];active=null;return}
+ if(v.type==='load'){
+  const controller=new AbortController();loaders.push(controller);
+  try{
+   const r=await fetch(v.url,{signal:controller.signal});if(!r.ok)throw Error('texture unavailable');
+   const blob=await r.blob();if(v.token!==token)return;
+   const im=await createImageBitmap(blob);if(v.token!==token){im.close();return}
+   const c=new OffscreenCanvas(im.width,im.height),g=c.getContext('2d',{willReadFrequently:true,alpha:false});g.drawImage(im,0,0);im.close();
+   const sw=c.width,sh=c.height,pixels=new Uint32Array(g.getImageData(0,0,sw,sh).data.buffer);c.width=c.height=1;
+   if(v.token!==token)return;active={pixels,sw,sh,tier:v.tier};
+   self.postMessage({type:'loaded',token:v.token,tier:v.tier,width:sw,height:sh});
+  }catch(err){if(v.token===token)self.postMessage({type:'error',token:v.token,tier:v.tier,message:String(err)})}
+  finally{loaders=loaders.filter(a=>a!==controller)}
+  return
+ }
+ if(v.type==='draw'){
+  if(v.token!==token||!active){self.postMessage({type:'skipped',token:v.token,serial:v.serial});return}
+  const {W,H,s,fast,serial}=v;
+  if(!out||out.width!==W||out.height!==H){out=new OffscreenCanvas(W,H);ctx=out.getContext('2d',{alpha:false});frame=ctx.createImageData(W,H)}
+  projectFrame(active.pixels,active.sw,active.sh,frame,W,H,s,fast);ctx.putImageData(frame,0,0);
+  const bitmap=out.transferToImageBitmap();self.postMessage({type:'frame',token:v.token,serial,bitmap,tier:active.tier},[bitmap])
+ }
+};
