@@ -1,8 +1,9 @@
-import {setupGuide} from './guide.js?v=museum8'
+import {controls} from './walk.js?v=walk9'
+import {setupGuide} from './guide.js?v=walk9'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
 import {makePanorama} from './collection-panorama.js?v=museum8'
-import {setupPanels} from './panels.js?v=museum8'
+import {setupPanels} from './panels.js?v=walk9'
 import {setupCinema} from './cinema.js?v=museum8'
 
 const $=q=>document.querySelector(q)
@@ -124,7 +125,7 @@ function draw(fast=false){
  updateFov();
  if(mode==='live'){
    try{projectPins(state);renderer(state,w,h,fast,guide.sprite())}
-   catch(err){mode='loading';area.removeAttribute('data-view');go(current,true);return}
+   catch(err){mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true);return}
  }else if(mode==='still'&&textureReady){
    try{pano.draw(state,w,h,fast)}catch{frameReady=false;textureReady=false;area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
@@ -215,7 +216,7 @@ async function go(i,initial=false){
  try{
    const loaded=await pano.load(here,()=>seq===loadSeq&&mode!=='live');
    if(mode==='live'||seq!==loadSeq||!loaded)return;
-   mode='still';textureReady=true;draw(false);setTimeout(()=>{if(seq===loadSeq)pano.prefetch((here+1)%6)},850)
+   mode='still';textureReady=true;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
  }catch{
    if(mode!=='live'&&seq===loadSeq){mode='still';textureReady=false;frameReady=false;clearTimeout(loadingTimer);area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
@@ -223,6 +224,7 @@ async function go(i,initial=false){
 let liveLoading=false;
 const liveButton=$('#liveMode');
 function syncLiveButton(){
+ setPad(mode==='live');if(liveLoading)$('#tip span:last-child').textContent='正在準備自由走動';
  liveButton.disabled=liveLoading;liveButton.setAttribute('aria-pressed',String(mode==='live'));
  liveButton.title=liveButton.ariaLabel=liveLoading?'即時 3D 載入中':mode==='live'?'返回流暢全景':'啟用即時 3D 自由走動';
  liveButton.querySelector('span').textContent=liveLoading?'載入中…':mode==='live'?'流暢全景':'自由走動';
@@ -230,14 +232,14 @@ function syncLiveButton(){
 async function switchLive(){
  if(liveLoading)return;
  if(mode==='live'){mode='loading';area.removeAttribute('data-view');syncLiveButton();go(current,true);return}
- liveLoading=true;syncLiveButton();say('載入自由走動模式，仍可先參觀全景');
+ liveLoading=true;syncLiveButton();
  try{
    if(!renderer){
      const {realScene}=await import('./renderer.js?v=museum8');
      renderer=await realScene(canvas,data,$('#historyFilm'))
    }
-   cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';draw();
- }catch(e){say('此裝置不支援即時 3D，已保留流暢全景模式');if(mode!=='still')go(current,true)}
+   cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
+ }catch(e){say('此裝置不支援即時 3D，已保留流暢全景模式');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true)}
  finally{liveLoading=false;syncLiveButton()}
 }
 liveButton.onclick=switchLive;
@@ -245,8 +247,7 @@ async function init(){
  const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
  Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins();
  // The instant entry image and video wall are visible while a lightweight view is decoded.
- // Only fetch and compile the full WebGL scene if the visitor explicitly enables free walk.
- await go(current,true);syncLiveButton();
+ go(current,true);await switchLive();
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true)})
 loading.querySelector('button').onclick=()=>go(current,true);
@@ -387,11 +388,14 @@ window.addEventListener('keydown',e=>{
  if(k==='-'){zoom(state.zoom/1.12);return}
  if(!['arrowup','arrowdown','arrowright','arrowleft','w','a','s','d'].includes(k))return
  e.preventDefault();touched();cancelTravel()
- if(mode!=='live'&&k.length===1){if(!e.repeat)go(current+('wd'.includes(k)?1:-1));return}
+ if(mode==='live'||liveLoading)return; if(k.length===1){if(!e.repeat)go(current+('wd'.includes(k)?1:-1));return}
  keys.add(k);if(!pressFrame){then=performance.now();pressFrame=requestAnimationFrame(walk)}
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
+const setPad=controls(state,()=>mode==='live'&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
+ move(x,z);state.y+=(1.77-state.y)*.07
+},draw,()=>{cancelTravel();touched();clearTimeout(finish)})
 init()
-setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';area.removeAttribute('data-view');go(current,true)}}},33)
+setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true)}}},33)
 

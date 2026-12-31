@@ -10,7 +10,7 @@
 <link rel="preload" as="image" href="room/entry.webp">
 
 <link rel="preload" as="image" href="media/screen-mask-0.png"><link rel="stylesheet" href="style.css?v=museum8">
-</head>
+<link rel="stylesheet" href="walk.css?v=walk9"></head>
 <body>
 <main id="museum" aria-label="淡江中學校史館虛擬展館">
  <div id="space" tabindex="0" aria-label="展館空間。拖曳環視，按數字一到六切換展區，點選光點查看展品。">
@@ -21,7 +21,7 @@
     <button id="wallExpand" aria-label="放大觀看校史影片" title="放大觀看"><i data-icon="full"></i></button>
     <span id="wallFilmStatus" role="status" hidden></span>
    </div>
-   <a id="collectionPortal" class="space-portal" href="artifacts.html?v=museum8" hidden><span class="portal-icon">↗</span><span><strong>文物典藏室</strong><small>進入旁側展廳</small></span></a><div id="pins"></div><div id="ground" hidden></div>
+   <a id="collectionPortal" class="space-portal" href="artifacts.html?v=walk9" hidden><span class="portal-icon">↗</span><span><strong>文物典藏室</strong><small>進入旁側展廳</small></span></a><div id="pins"></div><div id="ground" hidden></div>
  </div>
  <div id="shade"></div><div id="hallLoading" class="scene-loading" role="status" hidden><i class="loading-dot" aria-hidden="true"></i><span>展區載入中…</span><button hidden type="button">重新載入</button></div>
  <header>
@@ -30,25 +30,25 @@
    <span><b>淡江中學校史館</b><small lang="en">TMS HISTORY GALLERY</small></span>
   </button>
   <nav aria-label="展館工具">
-   <a class="exit-entrance" href="index.html?v=museum8" title="回到館外入口" aria-label="回到館外入口"><span>← 館外</span></a>
+   <a class="exit-entrance" href="index.html?v=walk9" title="回到館外入口" aria-label="回到館外入口"><span>← 館外</span></a>
    <button id="liveMode" aria-pressed="false" title="啟用即時 3D 自由走動"><i data-icon="location"></i><span>自由走動</span></button>
    <button data-action="map" title="展區地圖" aria-label="展區地圖"><i data-icon="map"></i><span>展區地圖</span></button>
    <button data-action="catalog" title="館藏圖錄" aria-label="館藏圖錄"><i data-icon="book"></i><span>館藏圖錄</span></button>
-   <a id="artifactNav" href="artifacts.html?v=museum8" title="文物典藏室">典藏室</a>
+   <a id="artifactNav" href="artifacts.html?v=walk9" title="文物典藏室">典藏室</a>
    <em></em>
    <button class="circle" data-action="help" title="參觀說明" aria-label="參觀說明"><i data-icon="help"></i></button>
    <button class="circle" id="full" title="全螢幕" aria-label="全螢幕"><i data-icon="full"></i></button>
   </nav>
  </header>
  <div id="filmDock"><button id="filmShortcut" type="button" title="開啟校史館影片放映" aria-label="放大觀看百年淡江校史影片"><span class="shortcut-play">▶</span><span><strong>校史影片</strong><small>百年淡江 · 1 分鐘</small></span></button><button id="filmPause" type="button" aria-label="暫停校史影片" title="暫停校史影片">Ⅱ</button><button id="filmAudio" type="button" aria-pressed="false" title="開啟影片聲音" aria-label="開啟影片聲音"><span aria-hidden="true">♪</span><small>開啟聲音</small></button></div>
- <a id="artifactWing" href="artifacts.html?v=museum8"><strong>文物典藏室 <span aria-hidden="true">→</span></strong><small>器物與時光 · 9 件立體文物</small></a>
+ <a id="artifactWing" href="artifacts.html?v=walk9"><strong>文物典藏室 <span aria-hidden="true">→</span></strong><small>器物與時光 · 9 件立體文物</small></a>
  <div id="lower">
   <section id="heading">
    <div id="count"><i></i> GALLERY <span id="num">01</span><b>/</b>06</div>
    <button data-action="guide" title="閱讀展區導覽"><h1 id="title">八角塔序廳</h1><i data-icon="info"></i></button>
   </section>
   <div id="footCenter">
-   <div id="tip"><i data-icon="drag"></i><span>拖曳環視</span><b></b><span>點選光點看展品</span></div>
+   <div id="tip"><i data-icon="drag"></i><span>拖曳環視</span><b></b><span>正在準備自由走動</span></div>
    <nav id="strip" aria-label="切換展區"></nav>
   </div>
   <div id="controls">
@@ -66,6 +66,6 @@
  </dialog>
 </main>
 <noscript>請開啟 JavaScript 以進入互動展館，或直接參閱<a href="https://tms.howard.taipei/history/">淡江中學校史館</a>。</noscript>
-<script type="module" src="app.js?v=museum8"></script>
+<script type="module" src="app.js?v=walk9"></script>
 </body>
 </html>
