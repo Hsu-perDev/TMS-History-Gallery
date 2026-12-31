@@ -19,8 +19,8 @@ const keywords=[
  ['intro',/蘇文魁|蘇老師|你是誰|老師|館長/],['tower',/八角塔|翼塔|1925/],['mackay',/馬偕|偕醫館|教會|墓園/],['school',/創校|女學堂|牛津|學堂|1914|教育/],['building',/真樓|婦學堂|校史館|紅磚|建築/],['sports',/橄欖球|女籃|球隊|球衣|運動/],['crest',/校徽|校訓|十字架|聖經/],['collection',/典藏|文物|器物|展品/]
 ];
 const TEACHERS=[
- {id:'jiang',name:'江丕得老師',focus:'校園故事',speed:.39,start:0,intro:'歡迎參觀！這是依江丕得老師參考圖創作的虛擬導覽角色。我可以陪你探索校園建築、八角塔與運動文化。',topics:['tower','building','sports','crest','school','collection']},
- {id:'su',name:'蘇文魁老師',focus:'校史與文物',speed:.35,start:.3,intro:'歡迎來到淡江中學校史館！這是以蘇文魁老師為原型設計的虛擬導覽角色。想了解哪一段校史，或要我帶你看看館藏文物？',topics:['mackay','school','collection','intro','building','tower']}
+ {id:'jiang',name:'江丕得老師',focus:'校園故事',speed:.46,start:0,intro:'歡迎參觀！這是依江丕得老師參考圖創作的虛擬導覽角色。我可以陪你探索校園建築、八角塔與運動文化。',topics:['tower','building','sports','crest','school','collection']},
+ {id:'su',name:'蘇文魁老師',focus:'校史與文物',speed:.40,start:.3,intro:'歡迎來到淡江中學校史館！這是以蘇文魁老師為原型設計的虛擬導覽角色。想了解哪一段校史，或要我帶你看看館藏文物？',topics:['mackay','school','collection','intro','building','tower']}
 ];
 const portrait=t=>'guide/'+t.id+'-museum7.webp',atlas=t=>'guide/'+t.id+'-museum7-walk.webp';
 const mod=(v,n)=>(v%n+n)%n;
@@ -28,15 +28,17 @@ function rectangle(x,z,w,d){return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x
 function pathFor(kind,i,j){
  const side=j===0?-1:1;
  if(kind==='hall'){
-  if(i===0)return rectangle(side*1.68,1.70,.36,.57);
-  if(i===5)return rectangle(side*1.05,5.12,.68,.70);
-  const x=i===1||i===3?-2.53:2.53,z=i<=2?-3.47:3.47;
-  return rectangle(x,z+side*1.65,.54,.60);
+  // Longer rounded loops follow the accessible aisles and the front of the
+  // tower pedestal. No path enters the pedestal's collision rectangle.
+  if(i===0)return [[side*1.35,2.10],[side*2.45,2.10],[side*2.45,3.45],[side*1.35,3.45]];
+  if(i===5)return rectangle(side*1.20,4.77,.90,1.7);
+  const x=i===1||i===3?-2.55:2.55,z=i<=2?-3.47:3.47;
+  return rectangle(x,z+side*1.55,.82,1.1);
  }
- if(i===0)return rectangle(side*1.51,2.50,.48,.85);
+ if(i===0)return [[side*1.20,1.85],[side*2.10,1.85],[side*2.10,4.20],[side*1.20,4.20]];
  const k=i-1,z=k<4?-6.15+3.35*k:k<8?-6.15+3.35*(k-4):-8.1;
- // Remain in the open center aisle, clear of the case fronts and any fixed exhibit.
- return k<8?rectangle(side*.57,z+(j===0?1.15:-1.15),.55,.75):rectangle(side*1.15,-4.10,.55,.85);
+ // Do not cross the center bench (x = ±.59) or the display cabinets.
+ return k<8?rectangle(side*1.35,Math.max(-6.7,Math.min(6.3,z)),.74,1.8):rectangle(side*1.35,-4.10,.85,1.6);
 }
 function rounded(route){
  const pts=[],mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
@@ -58,7 +60,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   const b=document.createElement('button');b.className='guide-dock-teacher';b.type='button';b.setAttribute('aria-label','與'+t.name+'對話');b.innerHTML='<span class="guide-dock-avatar"><img src="'+portrait(t)+'" alt=""></span><span><strong>'+t.name+'</strong><small>'+t.focus+'</small></span>';
   dock.append(b);b.onclick=()=>open(i);el.onclick=e=>{e.stopPropagation();open(i)};
   let textureReady=false;const im=new Image();im.onload=()=>{textureReady=true};im.src=atlas(t);
-  return {t,el,sprite,textureReady:()=>textureReady,history:[],x:0,z:0,yaw:0,row:0,col:0,visible:false,phase:t.start,distance:0,elapsed:0,route:null,lastFrame:'',lastTransform:''}
+  return {t,el,sprite,textureReady:()=>textureReady,history:[],x:0,z:0,yaw:0,row:0,col:0,visible:false,phase:t.start,distance:0,elapsed:0,velocity:0,blend:0,route:null,lastFrame:'',lastTransform:''}
  });
  const dialog=document.createElement('dialog');dialog.id='guideDialog';dialog.setAttribute('aria-labelledby','guideTitle');
  dialog.innerHTML=`<div class="guide-header"><div class="guide-portrait"><img alt=""></div><div><div class="guide-eyebrow">TMS HISTORY GALLERY</div><h2 id="guideTitle"></h2><p class="guide-focus"></p></div><button class="guide-close" aria-label="關閉導覽" type="button">×</button></div><div class="guide-tabs" role="group" aria-label="切換導覽老師"></div><div class="guide-conversation" aria-live="polite"></div><div class="guide-topics" aria-label="常見導覽問題"></div><form class="guide-ask"><input aria-label="向虛擬導覽員提問" placeholder="詢問校史、八角塔、馬偕、文物…" maxlength="180" autocomplete="off"><button type="submit" aria-label="送出問題">送出</button></form><div class="guide-disclaimer">兩位老師皆為教育用途的虛擬角色，並非本人或即時真人對話。內容以<a href="${ROOT}" target="_blank" rel="noopener">原校史館</a>及公開史料為依據。</div>`;
@@ -67,11 +69,11 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  const tabs=TEACHERS.map((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t.name;b.onclick=()=>select(i,true);dialog.querySelector('.guide-tabs').append(b);return b});
  let selected=0,zone=-1,prev=performance.now(),cam=null,depth=null,raf=0,disposed=false,lowerTop=Infinity,otherDialog=false;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- if(kind==='hall')fetch('guide/hall-depth.bin',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>depth=new Uint16Array(b)).catch(()=>{});
+ fetch(kind==='hall'?'guide/hall-depth.bin':'guide/collection-depth8.bin',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>depth=new Uint16Array(b)).catch(()=>{});
  function setZone(i){
   if(i===zone)return;zone=i;
   actors.forEach((m,j)=>{
-   m.route=rounded(pathFor(kind,i,j));m.distance=m.route.total*(j===0?.01:.12);m.phase=m.t.start;m.elapsed=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
+   m.route=rounded(pathFor(kind,i,j));m.distance=m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
   })
  }
  function append(role,s){
@@ -83,7 +85,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=museum7';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=museum7#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=museum7#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=museum8';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=museum8#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=museum8#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -94,11 +96,21 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(/江丕得|江老師/.test(q)){showAnswer({answer:'江丕得老師的角色是依照提供的參考圖設計，穿灰色襯衫、戴黑框眼鏡，負責介紹淡江的校園建築與故事。角色的回答是網站編寫的導覽內容，並不代表老師本人的說法。'},q);return}
   const artifact=artifacts.findIndex(a=>[a.name,a.label,...(a.id==='book'?['算術','筆算','課本']:a.id==='chair'?['藤椅']:a.id==='cup'?['銀杯','福杯']:a.id==='ledger'?['手冊','名簿']:a.id==='pennant'?['錦旗']:[])].some(k=>q.includes(k)));
   if(artifact>=0){const a=artifacts[artifact];showAnswer({answer:a.story+' '+a.detail,url:ROOT+a.ref,artifact},q);return}
-  if(/現在|這裡|這個展區|目前展區|下一步/.test(q)){const i=current();if(kind==='hall')showAnswer({answer:halls[i].intro,url:ROOT,hall:i},q);else if(i>0){const a=artifacts[i-1];showAnswer({answer:a.story+' '+a.detail,url:ROOT+a.ref,artifact:i-1},q)}else showAnswer(topicList.at(-1),q);return}
+  if(/下一站|下一步|下一件/.test(q)){nextTour();return}
+  if(/現在|這裡|這個展區|目前展區/.test(q)){const i=current();if(kind==='hall')showAnswer({answer:halls[i].intro,url:ROOT,hall:i},q);else if(i>0){const a=artifacts[i-1];showAnswer({answer:a.story+' '+a.detail,url:ROOT+a.ref,artifact:i-1},q)}else showAnswer(topicList.at(-1),q);return}
   if(/你是誰|你叫什麼/.test(q)){showAnswer(selected===0?{answer:actors[0].t.intro}:topicList[0],q);return}
   const match=keywords.find(([k,re])=>k!=='intro'&&re.test(q))||keywords.find(([k,re])=>re.test(q));if(match){showAnswer(topicList.find(t=>t.key===match[0]),q);return}
   const work=works.find(w=>w.title.includes(q)&&q.length>2);if(work){showAnswer({answer:work.story,url:ROOT,hall:work.hall},q);return}
   showAnswer({answer:'目前我是以已整理的公開校史資料提供導覽，這個問題沒有可靠的館藏答案。你可以問我八角塔、馬偕、婦學堂、橄欖球、校徽，或藤椅、銀杯等文物。更深入的資料可查閱原校史館。',url:ROOT},q)
+ }
+ function nextTour(){
+  const i=current();
+  if(kind==='hall'){
+   if(i===halls.length-1){showAnswer(topicList.find(t=>t.collection),'帶我參觀下一站');return}
+   const h=halls[i+1];showAnswer({answer:'下一站是「'+h.title+'」。'+h.intro,url:ROOT,hall:i+1},'帶我參觀下一站');return;
+  }
+  if(i===artifacts.length){showAnswer({answer:'你已經到達典藏室最後一個展櫃。若想再次參觀，可以回到典藏室入口。',url:ROOT+'gallery',collection:true},'帶我參觀下一站');return}
+  const a=artifacts[i];showAnswer({answer:'下一站是「'+a.name+'」。'+a.story,url:ROOT+a.ref,artifact:i},'帶我參觀下一站');
  }
  function select(i,context=false){
   selected=i;const t=actors[i].t;
@@ -109,8 +121,8 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   messages.replaceChildren(...actors[i].history);topics.replaceChildren();
   if(!actors[i].history.length)append('teacher',t.intro);
   if(context){const k=current();append('context',kind==='hall'?'目前展區｜'+halls[k].title:'目前位置｜'+(k?artifacts[k-1].name:'文物典藏室入口'))}
-  const list=[{key:'current',label:'介紹目前展區'},...t.topics.map(k=>topicList.find(t=>t.key===k))];
-  for(const item of list){const b=document.createElement('button');b.type='button';b.textContent=item.label;b.onclick=()=>item.key==='current'?answer('介紹目前展區'):showAnswer(item,item.label);topics.append(b)}
+  const list=[{key:'current',label:'介紹目前展區'},{key:'next',label:'帶我參觀下一站'},...t.topics.map(k=>topicList.find(t=>t.key===k))];
+  for(const item of list){const b=document.createElement('button');b.type='button';b.textContent=item.label;b.onclick=()=>item.key==='current'?answer('介紹目前展區'):item.key==='next'?nextTour():showAnswer(item,item.label);topics.append(b)}
   messages.scrollTop=messages.scrollHeight
  }
  function open(i=0){
@@ -122,7 +134,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
  dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';answer(q)});
  function ahead(p,y){
-  if(!cam||!depth||kind!=='hall'||cam.mode==='live')return true;
+  if(!cam||!depth||cam.mode==='live')return true;
   const s=cam.s,dx=p.x-s.x,dy=y-s.y,dz=p.z-s.z,d=Math.hypot(dx,dy,dz);
   const u=mod(.5+Math.atan2(dx,-dz)/TAU,1),v=.5-Math.atan2(dy,Math.hypot(dx,dz))/PI;
   const n=(zone*192+Math.min(191,Math.max(0,Math.floor(v*192))))*384+Math.floor(u*384);
@@ -155,14 +167,20 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   const moving=!!cam?.ready&&!otherDialog&&!motion.matches;
   for(const m of actors){
    const r=m.route;if(moving)m.elapsed+=dt;
-   const walking=moving&&m.elapsed>1.15;
-   if(walking&&r.total){m.distance=(m.distance+dt*m.t.speed)%r.total;m.phase=(m.phase+dt*(m.t.id==='jiang'?.88:.82))%1}
+   const cycle=m.elapsed<1.35?0:mod(m.elapsed-1.35+(m.t.id==='jiang'?0:1.0),8.4);
+   const want=moving&&m.elapsed>=1.35&&cycle<6.5;
+   const target=want?m.t.speed:0;
+   m.velocity+=(target-m.velocity)*(1-Math.exp(-dt*5));
+   if(!moving)m.velocity=0;
+   m.blend=Math.min(1,m.velocity/Math.max(.01,m.t.speed));
+   const walking=m.velocity>.035;
+   if(walking&&r.total){m.distance=(m.distance+dt*m.velocity)%r.total;m.phase=(m.phase+dt*(m.t.id==='jiang'?.98:.90)*m.blend)%1}
    let rest=m.distance,k=0;while(k<r.lens.length-1&&rest>r.lens[k])rest-=r.lens[k++];
    const a=r.pts[k],b=r.pts[(k+1)%r.pts.length],t=rest/Math.max(.001,r.lens[k]),dx=b[0]-a[0],dz=b[1]-a[1];
    m.x=a[0]+t*dx;m.z=a[1]+t*dz;
    if(cam){
     const cameraAngle=Math.atan2(cam.s.x-m.x,cam.s.z-m.z),target=walking?Math.atan2(dx,dz):cameraAngle;
-    m.yaw+=(mod(target-m.yaw+PI,TAU)-PI)*Math.min(1,dt*7);
+    m.yaw+=(mod(target-m.yaw+PI,TAU)-PI)*Math.min(1,dt*4.5);
     m.col=mod(Math.round((m.yaw-cameraAngle)/(TAU/12)),12)
    }
    m.row=walking?1+Math.floor(m.phase*12):0;
@@ -171,5 +189,5 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  }
  setZone(current());raf=requestAnimationFrame(walk);
  addEventListener('pagehide',e=>{if(!e.persisted){disposed=true;cancelAnimationFrame(raf)}});
- return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,visible:m.visible})),isOpen:()=>dialog.open,open,close:()=>dialog.close()};
+ return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:m.visible})),isOpen:()=>dialog.open,open,close:()=>dialog.close()};
 }

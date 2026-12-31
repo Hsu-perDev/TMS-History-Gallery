@@ -1,5 +1,6 @@
 // A static mesh with separate UVs for materials and baked indirect lighting.
 import * as T from './vendor/three.module.min.js'
+import {loadTeacherMesh} from './character-mesh.js?v=museum8'
 const vertexShader=`
 attribute vec2 illumination;
 varying vec2 tex, sampleLight;
@@ -116,10 +117,19 @@ export async function realScene(canvas,model,video){
  const posterTex=await loader.loadAsync('media/film-poster.webp');posterTex.colorSpace=T.NoColorSpace;
  const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
+ // Genuine animated meshes in free-walk mode; keep the existing sprite fallback
+ // for devices that cannot allocate the extra geometry.
+ const hemi=new T.HemisphereLight(0xffebce,0x574334,2.2);room.add(hemi);
+ const key=new T.DirectionalLight(0xffe0b1,2.0);key.position.set(-3,7,4);room.add(key);
+ const fill=new T.DirectionalLight(0xe2eaff,.8);fill.position.set(4,3,-3);room.add(fill);
  const people=await Promise.all(['jiang','su'].map(async id=>{
-  const texture=await loader.loadAsync('guide/'+id+'-museum7-walk.webp');texture.colorSpace=T.NoColorSpace;texture.repeat.set(1/12,1/13);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
-  const material=new T.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
-  const person=new T.Sprite(material);person.scale.set(1.4*224/207,1.4*248/207,1);person.center.set(.5,(248-229)/248);room.add(person);person.visible=false;return {person,texture}
+  try {const model=await loadTeacherMesh(id);room.add(model.root);return model;}
+  catch{
+   const texture=await loader.loadAsync('guide/'+id+'-museum7-walk.webp');texture.colorSpace=T.NoColorSpace;texture.repeat.set(1/12,1/13);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
+   const material=new T.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
+   const root=new T.Sprite(material);root.scale.set(1.4*224/207,1.4*248/207,1);root.center.set(.5,(248-229)/248);room.add(root);root.visible=false;
+   return {root,apply(a){root.visible=!!a?.visible;if(root.visible){root.position.set(a.x,0,a.z);texture.offset.set(a.col/12,1-(a.row+1)/13)}}};
+  }
  }));
  let mirrorKey='',videoMap=false;
  return function draw(state,w,h,fast,avatar){
@@ -131,10 +141,10 @@ export async function realScene(canvas,model,video){
    const {x,y,z,yaw,pitch,fov}=state;
    cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.updateProjectionMatrix()
    if(video.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
-   people.forEach(({person,texture},i)=>{const a=avatar?.[i];person.visible=!!a?.visible;if(person.visible){person.position.set(a.x,0,a.z);texture.offset.set(a.col/12,1-(a.row+1)/13)}})
+   people.forEach((person,i)=>person.apply(avatar?.[i]))
    const key=[x,y,z,yaw,pitch,fov,rw,rh].join('/');
-   if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const vis=people.map(({person})=>person.visible);people.forEach(({person})=>person.visible=false);
-    cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);people.forEach(({person},i)=>person.visible=vis[i]);ground.visible=true}
+   if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const vis=people.map(({root})=>root.visible);people.forEach(({root})=>root.visible=false);
+    cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);people.forEach(({root},i)=>root.visible=vis[i]);ground.visible=true}
    
    cam.position.set(x,y,z);cam.rotation.set(pitch,-yaw,0,'YXZ')
    engine.setRenderTarget(null);engine.render(room,cam)

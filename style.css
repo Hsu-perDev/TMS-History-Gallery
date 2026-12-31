@@ -466,3 +466,21 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
  .guide-tabs button{font-size:12px}
 }
 @media(max-height:540px){.guide-tabs{padding-block:4px}.guide-tabs button{min-height:28px}}
+
+/* Comfortable touch targets and a compact, scrollable conversation on phones. */
+@media(max-width:650px){
+ .guide-dock-teacher{min-height:44px}
+ .guide-tabs button,.guide-topics button{min-height:40px}
+ #guideDialog{width:min(94vw,480px);max-height:calc(100dvh - max(14px,env(safe-area-inset-top)) - max(14px,env(safe-area-inset-bottom)))}
+ .guide-conversation{min-height:90px;max-height:36dvh}
+ .guide-topics{max-height:132px}
+ .guide-ask input{min-height:44px}
+}
+@media(max-width:375px){
+ #guideDock{left:8px;gap:4px}
+ .guide-dock-teacher{padding-inline:5px}
+}
+@media(max-height:540px){
+ .guide-tabs button,.guide-topics button{min-height:32px}
+ .guide-conversation{min-height:65px}
+}

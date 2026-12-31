@@ -1,7 +1,7 @@
-import {setupGuide} from './guide.js?v=museum7'
+import {setupGuide} from './guide.js?v=museum8'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=museum7';
+import {makePanorama} from './collection-panorama.js?v=museum8';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -13,20 +13,33 @@ const labels=['藤椅','算術課本','學生手冊','橄欖球衣','紀念銀�
 const cases=artifacts.map((a,i)=>({x:i<4?-4.15:i<8?4.15:0,z:i<4?-6.15+3.35*i:i<8?-6.15+3.35*(i-4):-8.1,yaw:i<4?-P/2:i<8?P/2:0,a}));
 const nodes=[{id:'entry',name:'器物與時光',label:'入口',x:0,z:8.15,yaw:0,pitch:0},...cases.map((c,i)=>({id:c.a.id,name:labels[i],label:labels[i],x:c.x-Math.sin(c.yaw)*2.85,z:c.z+Math.cos(c.yaw)*2.85,yaw:c.yaw,pitch:0}))];
 let current=0,desired=0,state={x:0,y:1.68,z:8.15,yaw:0,pitch:0,zoom:1,fov:P/3},ready=false,loadSeq=0,showPins=true,frame=0,finish=0,statusTimer=0,idlePrefetch=0,viewTimer=0;
-let width=0,height=0,paintedState=null,textureReady=false,stillReady=false,pendingStill='';
+let width=0,height=0,paintedState=null,textureReady=false,stillReady=false,pendingStill='',stillRequested=-1;
 let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0,enginePromise=null,engine=null,liveGeneration=0;
 const text=(id,val)=>byId(id).textContent=val;
 const b=(className,html,fn)=>{let el=document.createElement('button');el.className=className;el.innerHTML=html;el.type='button';el.onclick=fn;return el};
 const strip=$('#strip'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[],indexButtons=[];
 function say(message){text('status',message);$('#status').classList.add('on');clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').classList.remove('on'),2400)}
 const loading=$('#loadingRoom');
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},(quality,pose,pw,ph)=>{
+const nativeSupported=()=>width>0&&height>0&&width/height>=.92&&width/height<=1.777;
+function nativePose(pose){const n=nodes[current];return nativeSupported()&&stillReady&&Math.abs(mod(pose.yaw-n.yaw+P,TAU)-P)<.0001&&Math.abs(pose.pitch-n.pitch)<.0001&&Math.abs(pose.zoom-1)<.001}
+function painted(quality,pose,pw,ph){
  if(!textureReady||pw!==width||ph!==height)return;
- paintedState=pose;ready=true;room.dataset.painted='true';room.dataset.station=String(current);room.dataset.quality=quality;room.dataset.view='ready';
- const n=nodes[current],ratio=width/height,sharp=stillReady&&ratio>=.92&&ratio<=1.777&&Math.abs(pose.yaw-n.yaw)<.0001&&Math.abs(pose.pitch-n.pitch)<.0001&&Math.abs(pose.zoom-1)<.001;
+ if(nativePose(state)&&!nativePose(pose))pose={...state};
+ paintedState={...pose};ready=true;room.dataset.painted='true';room.dataset.station=String(current);room.dataset.quality=quality;room.dataset.view='ready';
+ const sharp=nativePose(pose);
  if(sharp&&pendingStill)room.style.backgroundImage='url("'+pendingStill+'")';room.dataset.sharp=String(sharp);room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
  guide.view(pose,width,height,true,'still');projectPins(pose);
-});
+}
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{ultraWidth:7680,hdWidth:6144,upgradeDelay:420});
+function ensureStill(i,seq){
+ // Portrait-mode phones do not waste resources on a photo that will be
+ // cropped out; their high-resolution view is projected directly.
+ if(!nativeSupported()||stillRequested===seq)return;
+ stillRequested=seq;const small=navigator.connection?.saveData||Number(navigator.deviceMemory||4)<4;
+ const url=(ultra)=>'objects/room-'+(ultra?'ultra-':'')+nodes[i].id+'.webp?v='+ (ultra?'museum8':'gallery4');
+ async function get(ultra){const im=new Image();im.decoding='async';im.src=url(ultra);await im.decode();return im.src}
+ (async()=>{let src;try{src=await get(!small)}catch{try{src=await get(false)}catch{return}}if(seq!==loadSeq)return;stillReady=true;pendingStill=src;if(ready&&nativePose(state))draw(false)})()
+}
 const guide=setupGuide({area:room,kind:'collection',current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
  const n=nodes[i],el=b('',`<div><img src="objects/thumb-${n.id}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
@@ -68,9 +81,9 @@ function projectPins(pose=paintedState||state){
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function draw(fast=false){if(!width||!height)return;updateFov();if(textureReady)try{pano.draw(state,width,height,fast)}catch{ready=false;textureReady=false;room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins();guide.view(state,width,height,false,'still')}}
+function draw(fast=false){if(!width||!height)return;updateFov();if(textureReady)try{if(!fast&&nativePose(state)&&ready)painted(pano.quality(),state,width,height);else pano.draw(state,width,height,fast)}catch{ready=false;textureReady=false;room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins();guide.view(state,width,height,false,'still')}}
 function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),125)})}
-function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
+function sizeRoom(){width=room.clientWidth;height=room.clientHeight;if(textureReady)ensureStill(current,loadSeq);draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
 function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
 function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
@@ -79,19 +92,15 @@ function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slo
 async function go(i,initial=false){
  const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
  if(!initial)touched();
- updateHeading(next);ready=false;textureReady=false;stillReady=false;clearTimeout(finish);room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,'still');
+ updateHeading(next);ready=false;textureReady=false;stillReady=false;pendingStill='';stillRequested=-1;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
  viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
- const photo=new Image();photo.src='objects/room-'+nodes[next].id+'.webp?v=gallery4';
- photo.decode().then(()=>{if(seq!==loadSeq)return;stillReady=true;pendingStill=photo.src;
-  if(ready)draw(false)
- }).catch(()=>{});
  try{
   const loaded=await pano.load(next,()=>seq===loadSeq);
   if(seq!==loadSeq||!loaded)return;
   current=next;resetState(current);textureReady=true;
-  if(stillReady)pendingStill=photo.src;draw(false);prefetchNext(current);
+  draw(false);ensureStill(current,seq);prefetchNext(current);
  }catch{
   if(seq!==loadSeq)return;
   ready=false;textureReady=false;current=next;resetState(current);clearTimeout(viewTimer);room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;
@@ -148,7 +157,7 @@ function endPointer(e){
 }
 room.addEventListener('pointerup',endPointer);room.addEventListener('pointercancel',endPointer);room.addEventListener('lostpointercapture',endPointer);
 room.addEventListener('pointerleave',()=>$('#ground').hidden=true);
-room.addEventListener('wheel',e=>{if(!ready)return;e.preventDefault();touched();setZoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false});
+room.addEventListener('wheel',e=>{if(!ready||e.target.closest('button,a'))return;e.preventDefault();touched();setZoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false});
 loading.querySelector('button').onclick=()=>go(desired,true);
 $('#prevStop').onclick=()=>go(desired-1);$('#nextStop').onclick=()=>go(desired+1);
 $('#reset').onclick=()=>{if(!ready){go(desired);return}resetState(current);draw();$('#tip').classList.remove('gone')};
@@ -227,7 +236,7 @@ async function startViewer(){
  const token=++liveGeneration,v=atlasVersion,id=artifacts[objIndex]?.id;
  stopAuto();photoMode=false;$('#liveTab').disabled=true;text('viewerStatus','即時 3D 載入中…');
  try{
-  enginePromise ||= import('./artifacts-engine.js?v=museum7');
+  enginePromise ||= import('./artifacts-engine.js?v=museum8');
   engine=await enginePromise;
   if(!dialog.open||token!==liveGeneration||v!==atlasVersion)return;
   if(!viewerRenderer){viewerRenderer=engine.newEngine(modelCanvas,false);modelCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loseViewer()},{once:true})}
