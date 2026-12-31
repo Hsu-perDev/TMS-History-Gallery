@@ -331,7 +331,7 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 .film-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 24px;font-size:12px;color:#bcae94}
 #backToWall{background:#55452c;padding:9px 12px;border:1px solid #a78a58;border-radius:4px;color:#ffefcc;white-space:nowrap}
 #artifactNav{pointer-events:auto}
-#space.waiting #cinemaScreen{visibility:hidden}
+
 #space.load-failed{background-image:url(room/entry.webp)}
 @media(max-width:650px){
  #filmShortcut{top:76px;left:12px;padding:8px 10px;gap:6px}
@@ -346,3 +346,25 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 }
 @media(max-width:375px){#home img{width:27px;height:33px}#home b{font-size:13px}#home small{font-size:8px}#artifactNav{padding:7px 5px}header nav button,header nav .circle{min-width:29px}#filmShortcut{left:8px;top:65px}#filmShortcut small{display:none}}
 @media(max-height:540px){#filmShortcut{top:56px;left:12px;padding:6px 9px;gap:6px}#filmShortcut .shortcut-play{width:24px;height:24px;font-size:12px}#filmShortcut strong{font-size:12px}#filmShortcut small{display:none}#largeFilm{max-height:63dvh}}
+
+/* Entrance media and inter-gallery wayfinding are real, accessible controls. */
+.space-portal{position:absolute;z-index:1;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;color:#fff1d5;white-space:nowrap;padding:10px 13px;border:1px solid #cba872;border-radius:5px;background:linear-gradient(135deg,#213b30f5,#182c24ee);box-shadow:0 4px 18px #0007,inset 0 0 0 3px #cba87222;min-height:48px;touch-action:manipulation}
+.portal-icon{font-size:22px;color:#e9c58b}.space-portal strong{display:block;font-size:14px;font-family:var(--serif);letter-spacing:.055em}.space-portal small{display:block;font-size:10px;color:#d6c19a;margin-top:3px}.space-portal:hover{background:#49604a}
+#artifactWing{top:110px;right:32px;color:#fff2d7;background:linear-gradient(135deg,#1e3a2fef,#1b2923e8);padding:13px 15px;gap:4px;min-height:48px}
+#artifactWing strong{font-family:var(--serif);font-size:16px;white-space:nowrap}#artifactWing strong span{font-size:17px;letter-spacing:0;color:#edc992}
+#artifactWing:hover{background:#395443}
+#filmDock{position:absolute;top:110px;left:32px;z-index:3;display:flex;gap:1px;align-items:stretch;border:1px solid #e1bc759e;border-radius:5px;overflow:hidden;box-shadow:0 8px 28px #0004;background:#26251cea}
+#filmDock #filmShortcut{position:static;border:0;border-radius:0;box-shadow:none;background:none;min-height:48px}
+#filmDock #filmShortcut:hover{background:#71542f}
+#filmAudio{border-left:1px solid #d5bf8e44;padding:7px 10px;min-width:56px;display:flex;flex-direction:column;gap:3px;color:#f3d5a0;touch-action:manipulation}
+#filmAudio span{font-size:18px;line-height:1}#filmAudio small{font-size:10px;white-space:nowrap}#filmAudio[aria-pressed=true]{background:#536747;color:#fff}
+@media(max-width:650px){
+ #filmDock{top:max(76px,calc(env(safe-area-inset-top) + 57px));left:12px}
+ #filmDock #filmShortcut{min-height:44px;padding:8px 9px}#filmDock #filmShortcut small{display:none}
+ #filmAudio{min-width:45px;padding:4px 6px}#filmAudio small{font-size:9px}
+ #artifactWing{top:max(76px,calc(env(safe-area-inset-top) + 57px));right:12px;padding:9px 10px;min-height:44px;max-width:45vw}
+ #artifactWing strong{font-size:13px}#artifactWing small{font-size:9px;white-space:normal}
+ #artifactNav{min-height:36px;white-space:nowrap}
+}
+@media(max-width:375px){#filmDock{left:8px;top:max(68px,calc(env(safe-area-inset-top) + 52px))}#artifactWing{right:8px;top:max(68px,calc(env(safe-area-inset-top) + 52px))}#artifactWing strong{font-size:12px}#artifactWing small{font-size:9px}#filmDock #filmShortcut strong{font-size:11px}#filmAudio{min-width:42px}}
+@media(max-height:540px){#filmDock,#artifactWing{top:56px}#filmDock #filmShortcut{min-height:40px}#artifactWing{min-height:40px;padding:6px 9px}}

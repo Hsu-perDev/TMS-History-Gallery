@@ -95,3 +95,21 @@ dialog{margin:auto;border:1px solid #baa074;border-radius:10px;padding:0;max-hei
 .collection-page .object-info #objectTitle{letter-spacing:.035em}
 .collection-page #liveTab[disabled]{opacity:.55}
 @media(max-width:620px){.collection-page .object-dialog{max-width:calc(100vw - 14px);width:100%}.collection-page .view-tabs button{padding:6px 8px}.collection-page .viewer{height:50dvh}.collection-page .object-info h2{font-size:24px}.collection-page .object-dialog .x{display:flex}}
+
+@media(max-width:650px){
+ .collection-page header nav .main-return{display:inline-flex;font-size:11px;padding:8px 7px;min-height:35px;align-items:center}
+ .collection-page header nav .main-return span{display:inline}
+ .collection-page header nav #full{display:none}
+ .collection-page #lower{bottom:max(13px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));width:auto}
+ .collection-page #controls button{min-height:40px;width:38px}
+ .collection-page #controls .zoom button{height:38px!important;width:34px!important}
+ .collection-page .strip-arrow{flex-basis:25px;height:44px}
+ .collection-page #strip button{min-height:66px}
+ .collection-page .model-controls button{height:38px;min-width:36px;font-size:11px}
+ .collection-page .view-tabs button{min-height:34px;font-size:11px}
+ .collection-page .object-dialog .x{height:39px;width:39px}
+ .collection-page .object-info .locate,.collection-page .object-pager button{min-height:44px}
+ .collection-page .viewer{height:54dvh;max-height:560px;min-height:min(350px,54dvh)}
+}
+@media(max-width:375px){.collection-page header nav{gap:0}.collection-page header nav .main-return{font-size:10px;padding:7px 5px}.collection-page header nav #openHelp{display:none}.collection-page #heading h1{max-width:143px}.collection-page #controls button{width:33px}.collection-page #controls .zoom button{width:30px!important}}
+@media(max-height:540px) and (max-width:650px){.collection-page #lower{grid-template-columns:minmax(0,1fr) auto;gap:3px}.collection-page #heading h1{font-size:16px}.collection-page #strip button{min-height:36px}.collection-page #strip button div{width:58px}.collection-page .strip-arrow{height:36px}}

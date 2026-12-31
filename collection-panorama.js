@@ -3,7 +3,8 @@
 const TAU=Math.PI*2,PI=Math.PI;
 export function makePanorama(gpu,cpu,onFallback){
  let gl,program,tex,loc,active='gpu',image=null,pixels,sw=0,sh=0,ctx,frame,cache=new Map(),loaded=-1;
- const paths=i=>'objects/pano-'+i+'.webp';
+ const lightweight=matchMedia('(max-width:650px)').matches||navigator.connection?.saveData;
+ const path=(i,hd)=>'objects/pano-'+(hd?'hd-':'')+i+'.webp';
  function fallback(){active='cpu';gpu.hidden=true;cpu.hidden=false;if(!ctx)ctx=cpu.getContext('2d',{alpha:false});if(image)prepareCPU();onFallback?.();}
  function shader(type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  try{
@@ -37,8 +38,8 @@ export function makePanorama(gpu,cpu,onFallback){
  }
  function get(i){
   if(cache.has(i)){const p=cache.get(i);cache.delete(i);cache.set(i,p);return p}
-  const p=new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('全景影像載入失敗'));im.src=paths(i);}).catch(e=>{cache.delete(i);throw e;});
-  cache.set(i,p);while(cache.size>3)cache.delete(cache.keys().next().value);return p;
+  const p=new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);let hd=!lightweight&&(active==='cpu'||gl.getParameter(gl.MAX_TEXTURE_SIZE)>=5120);im.onerror=()=>{if(hd){hd=false;im.src=path(i,false)}else reject(Error('全景影像載入失敗'))};im.src=path(i,hd);}).catch(e=>{cache.delete(i);throw e;});
+  cache.set(i,p);while(cache.size>(lightweight?1:2))cache.delete(cache.keys().next().value);return p;
  }
  async function load(i,valid=()=>true){
   const im=await get(i);if(!valid()||loaded===i)return false;loaded=i;image=im;
@@ -50,12 +51,12 @@ export function makePanorama(gpu,cpu,onFallback){
  function draw(s,w,h,fast){
   if(!image||!w||!h)return;
   if(active==='gpu'){
-   const scale=Math.min(devicePixelRatio||1,fast?1:1.6,Math.sqrt((fast?1050000:2300000)/(w*h))),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
+   const scale=Math.min(devicePixelRatio||1,fast?1.1:2,Math.sqrt((fast?1000000:3100000)/(w*h))),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
    gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.drawArrays(gl.TRIANGLES,0,3);return;
   }
   if(!pixels||!ctx)return;
-  const scale=Math.min(devicePixelRatio||1,Math.sqrt((fast?220000:1020000)/(w*h))),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
+  const scale=Math.min(devicePixelRatio||1,Math.sqrt((fast?350000:2000000)/(w*h))),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(cpu.width!==W||cpu.height!==H){cpu.width=W;cpu.height=H;frame=null}
   frame ||=ctx.createImageData(W,H);const bytes=new Uint32Array(frame.data.buffer),sy=Math.sin(s.yaw),cy=Math.cos(s.yaw),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=2*Math.tan(s.fov/2)/H,rad=sw/TAU;
   const atan=fast?fastAtan:Math.atan2;

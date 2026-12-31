@@ -1,6 +1,6 @@
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=collection-2';
+import {makePanorama} from './collection-panorama.js?v=hd-3';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -39,11 +39,15 @@ function updateHeading(i){
  strip.scrollTo({left:Math.max(0,strip.scrollLeft+e.left-r.left-(r.width-e.width)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 }
 function updateFov(){
- const ratio=width/Math.max(height,1),base=Math.min(1.258,Math.max(Math.tan(P/6),.496/ratio));
+ const ratio=width/Math.max(height,1),base=Math.min(1.20,Math.max(Math.tan(P/6),.496/ratio));
  state.fov=Math.min(1.945,2*Math.atan(base/state.zoom));$('#in').disabled=state.zoom>=2.89;$('#out').disabled=state.zoom<=.71;
 }
 function projectPins(){
  const sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),f=height*.5/Math.tan(state.fov*.5),occupied=[];
+ const portal=$('#returnPortal'),dx=-state.x,dy=2.42-state.y,dz=9.42-state.z,fd=sy*dx-cy*dz,depth=fd*cp+dy*sp;
+ const px=width*.5+f*(cy*dx+sy*dz)/depth,py=height*.5-f*(dy*cp-fd*sp)/depth;
+ portal.hidden=!(ready&&depth>.25&&px>68&&px<width-68&&py>100&&py<height-155);
+ if(!portal.hidden){portal.style.left=px+'px';portal.style.top=py+'px'}
  const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-state.x,c.z-state.z)})).sort((a,b)=>a.dist-b.dist);
  for(const {c,i,dist} of order){
    const el=hotspots[i],x=c.x-state.x,y=1.86-state.y,z=c.z-state.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
@@ -61,14 +65,14 @@ if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else win
 function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
 function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
-function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
+function prefetchNext(i){stopPrefetch();if(matchMedia('(max-width:650px)').matches||navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
 async function go(i,initial=false){
  const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
  if(!initial)touched();
  updateHeading(next);ready=false;room.classList.add('waiting');room.classList.remove('load-failed');room.removeAttribute('data-view');
  // Show the new viewpoint's light, small still straight away, while the 360° texture decodes.
  room.style.backgroundImage=`url("objects/room-${nodes[next].id}.webp")`;
- hotspots.forEach(el=>el.hidden=true);
+ hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);viewTimer=setTimeout(()=>{if(seq===loadSeq)$('#loadingRoom').hidden=false},250);
  try{
   await pano.load(next,()=>seq===loadSeq);

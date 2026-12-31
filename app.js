@@ -2,7 +2,7 @@ import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
 import {createPano} from './panorama.js?v=film-1'
 import {setupPanels} from './panels.js?v=film-1'
-import {setupCinema} from './cinema.js?v=film-1'
+import {setupCinema} from './cinema.js?v=hd-3'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -15,6 +15,9 @@ async function fetchJSON(url){
  try{const r=await fetch(url);if(!r.ok)throw Error(url);return await r.json()}
  catch{const r=await fetch(url+'?retry=1',{cache:'reload'});if(!r.ok)throw Error(url);return r.json()}
 }
+let earlyTimer;
+const cinema=setupCinema({area,notice:text=>{const el=$('#status');el.textContent=text;el.classList.add('on');clearTimeout(earlyTimer);earlyTimer=setTimeout(()=>el.classList.remove('on'),2200)},isOtherDialogOpen:()=>pop.open})
+cinema.preview(area.clientWidth,area.clientHeight)
 const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetchJSON))
 const {hits,stations}=data
 let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
@@ -32,7 +35,8 @@ function read(key){
   hits.find(h=>h.key===key)?.btn.classList.add('read')
 }
 const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>mode,current:()=>current})
-const cinema=setupCinema({area,notice:say,isOtherDialogOpen:()=>pop.open})
+pop.addEventListener('close',()=>{if(current===0)cinema.allow()})
+
 function updateHeading(){
   $('#title').textContent=halls[current].title
   $('#num').textContent=num(current+1)
@@ -57,7 +61,13 @@ const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(){
  const ready=(mode==='live'||mode==='still')&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
- cinema.render(state,w,h,ready);
+ if(!ready&&current===0)cinema.preview(w,h);else cinema.render(state,w,h,ready);
+ const portal=$('#collectionPortal');
+ const sy0=Math.sin(state.yaw),cy0=Math.cos(state.yaw),sp0=Math.sin(state.pitch),cp0=Math.cos(state.pitch),f0=h*.5/Math.tan(state.fov/2);
+ const px=3.7-state.x,py=2.32-state.y,pz=-5.6-state.z,fd0=sy0*px-cy0*pz,dp=fd0*cp0+py*sp0;
+ const xx=w*.5+f0*(cy0*px+sy0*pz)/dp,yy=h*.5-f0*(py*cp0-fd0*sp0)/dp;
+ portal.hidden=!(ready&&dp>.8&&xx>94&&xx<w-94&&yy>145&&yy<h-175&&current===0&&w>650);
+ if(!portal.hidden){portal.style.left=xx+'px';portal.style.top=yy+'px'}
  if(!ready){for(const hit of hits)hit.btn.hidden=true;return}
  const occupied=[],sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch)
  const f=h*.5/Math.tan(state.fov/2)
@@ -176,7 +186,7 @@ function smoothTo(target,ms=780){
 let loadSeq=0
 async function go(i,initial=false){
  if(pop.open)pop.close()
- cinema.leave()
+ if(((i%6)+6)%6!==0)cinema.leave();else cinema.allow()
  if(!initial)touched()
  cancelTravel()
  current=((i%6)+6)%6
@@ -186,7 +196,6 @@ async function go(i,initial=false){
  if(mode==='live'&&!initial){smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
  if(mode==='live'){Object.assign(state,target);draw();return}
  area.classList.add('waiting');area.classList.remove('load-failed');Object.assign(state,target);projectPins()
- cinema.render(state,w,h,false)
  try{
    await pano.load(here,()=>seq===loadSeq&&mode!=='live')
    if(mode==='live'||seq!==loadSeq)return
@@ -196,7 +205,7 @@ async function go(i,initial=false){
  }finally{if(seq===loadSeq){area.classList.remove('waiting');projectPins()}}
 }
 async function init(){
- Object.assign(state,resetPosition(0));updateHeading();projectPins()
+ Object.assign(state,resetPosition(0));updateFov();updateHeading();projectPins()
  let fallback=setTimeout(()=>{if(mode==='loading')go(current,true)},2200)
  try{
    const {realScene}=await import('./renderer.js')
