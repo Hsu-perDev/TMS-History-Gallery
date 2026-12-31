@@ -190,5 +190,5 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  }
  setZone(current());raf=requestAnimationFrame(walk);
  addEventListener('pagehide',e=>{if(!e.persisted){disposed=true;cancelAnimationFrame(raf)}});
- return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:m.visible})),isOpen:()=>dialog.open,open,close:()=>dialog.close()};
+ return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,close:()=>dialog.close()};
 }

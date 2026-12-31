@@ -8,3 +8,4 @@
 @media(max-height:540px){#walkPad{bottom:90px;width:80px;left:max(14px,env(safe-area-inset-left))}#walkPad:before,#walkPad:after{font-size:15px}}
 #space[data-view=walk] #walkScene{position:absolute;inset:0;width:100%;height:100%;opacity:1;pointer-events:none}
 #space[data-view=walk] #view,#space[data-view=walk] #pano{display:none}
+#space .museum-guide-actor.gpu-character .guide-sprite{pointer-events:auto}

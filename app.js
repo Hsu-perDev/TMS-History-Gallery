@@ -1,5 +1,5 @@
 import {controls} from './walk.js?v=walk9'
-import {setupGuide} from './guide.js?v=walk9'
+import {setupGuide} from './guide.js?v=walk91'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
 import {makePanorama} from './collection-panorama.js?v=museum8'
