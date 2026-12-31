@@ -116,12 +116,14 @@ export async function realScene(canvas,model,video){
  const posterTex=await loader.loadAsync('media/film-poster.webp');posterTex.colorSpace=T.NoColorSpace;
  const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
- const personTexture=await loader.loadAsync('guide/su-museum6-walk.webp');personTexture.colorSpace=T.NoColorSpace;personTexture.repeat.set(1/12,1/17);personTexture.minFilter=T.LinearFilter;personTexture.magFilter=T.LinearFilter;personTexture.generateMipmaps=false;
- const personMat=new T.SpriteMaterial({map:personTexture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
- const person=new T.Sprite(personMat);person.scale.set(1.565*208/224,1.565,1);person.center.set(.5,.5);room.add(person);person.visible=false;
+ const people=await Promise.all(['jiang','su'].map(async id=>{
+  const texture=await loader.loadAsync('guide/'+id+'-museum7-walk.webp');texture.colorSpace=T.NoColorSpace;texture.repeat.set(1/12,1/13);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
+  const material=new T.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
+  const person=new T.Sprite(material);person.scale.set(1.4*224/207,1.4*248/207,1);person.center.set(.5,(248-229)/248);room.add(person);person.visible=false;return {person,texture}
+ }));
  let mirrorKey='',videoMap=false;
  return function draw(state,w,h,fast,avatar){
-   let ratio=Math.min(fast?1.1:1.85,devicePixelRatio||1,Math.sqrt((fast?1300000:3650000)/(w*h)))
+   let ratio=Math.min(fast?1.25:2.15,devicePixelRatio||1,Math.sqrt((fast?1700000:4700000)/(w*h)))
    let rw=Math.round(w*ratio),rh=Math.round(h*ratio)
    if(canvas.width!==rw||canvas.height!==rh){
       engine.setSize(rw,rh,false);viewport.set(rw,rh)
@@ -129,10 +131,10 @@ export async function realScene(canvas,model,video){
    const {x,y,z,yaw,pitch,fov}=state;
    cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.updateProjectionMatrix()
    if(video.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
-   person.visible=!!avatar?.visible;if(person.visible){person.position.set(avatar.x,.67,avatar.z);personTexture.offset.set(avatar.col/12,1-(avatar.row+1)/17)}
+   people.forEach(({person,texture},i)=>{const a=avatar?.[i];person.visible=!!a?.visible;if(person.visible){person.position.set(a.x,0,a.z);texture.offset.set(a.col/12,1-(a.row+1)/13)}})
    const key=[x,y,z,yaw,pitch,fov,rw,rh].join('/');
-   if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const visible=person.visible;person.visible=false;
-    cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);person.visible=visible;ground.visible=true}
+   if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const vis=people.map(({person})=>person.visible);people.forEach(({person})=>person.visible=false);
+    cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);people.forEach(({person},i)=>person.visible=vis[i]);ground.visible=true}
    
    cam.position.set(x,y,z);cam.rotation.set(pitch,-yaw,0,'YXZ')
    engine.setRenderTarget(null);engine.render(room,cam)

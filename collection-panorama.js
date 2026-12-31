@@ -1,10 +1,11 @@
 // Progressive, demand-driven panorama: lightweight first image, sharper texture when
 // available. Hardware uses a single WebGL draw call; software uses a coalescing worker.
-import {projectFrame} from './pano-core.js?v=museum6';
+import {projectFrame} from './pano-core.js?v=museum7';
 export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
- let budget=850000;
+ let budget=900000;
  let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',upgradeTimer,abortFetch,firstPending,workerInflight=false,queued,serial=0;
- const mobile=matchMedia('(max-width:650px)').matches||navigator.connection?.saveData||Number(navigator.deviceMemory||8)<4;
+ const mobile=matchMedia('(max-width:650px)').matches, memory=Number(navigator.deviceMemory||4), lowMemory=memory<4;
+ const hdWidth=options.hdWidth??6144;
  const saveData=navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType);
  const urls=options.urls||((i,tier)=>'objects/'+(tier==='preview'?'pano-preview-':tier==='hd'?'pano-hd-':'pano-')+i+'.webp?v=gallery4');
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
@@ -12,14 +13,14 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=museum6',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=museum7',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
      workerInflight=false;
      if(v.type==='frame'){if(v.token===seq&&validNow()){
        const im=v.bitmap;if(cpu.width!==im.width||cpu.height!==im.height){cpu.width=im.width;cpu.height=im.height}
-       ctx.drawImage(im,0,0);if(v.fast&&v.ms)budget=Math.max(410000,Math.min(1150000,budget*Math.max(.75,Math.min(1.16,45/v.ms))));
+       ctx.drawImage(im,0,0);if(v.fast&&v.ms)budget=Math.max(420000,Math.min(1550000,budget*Math.max(.70,Math.min(1.14,32/v.ms))));
        onPaint?.(v.tier||quality,v.s,v.w,v.h,v.fast);im.close()
       }else v.bitmap.close()}
      if(queued){const next=queued;queued=null;sendDraw(next)}return
@@ -77,16 +78,17 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(id!==seq||!valid())return false;
   if(!saveData)upgradeTimer=setTimeout(async()=>{
    if(id!==seq||!valid())return;
-   let tier=options.upgradeTier||(!mobile&&(active!=='gpu'||maxTexture>=6144)?'hd':'standard');
+   const hdCapable=!lowMemory&&(active==='gpu'?maxTexture>=hdWidth:!mobile);
+   let tier=options.upgradeTier||(hdCapable?'hd':'standard');
    if(quality===tier)return;
    try{await requestTier(i,tier,id)}catch{if(tier==='hd'&&id===seq)requestTier(i,'standard',id).catch(()=>{})}
-  },options.upgradeDelay??740);
+  },options.upgradeDelay??280);
   return true
  }
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}
  function draw(s,w,h,fast){
   if(!ready||!w||!h)return;
-  const scale=active==='gpu'?Math.min(devicePixelRatio||1,fast?1.25:2,Math.sqrt((fast?1800000:4200000)/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt((fast?budget:2500000)/(w*h)));
+  const scale=active==='gpu'?Math.min(devicePixelRatio||1,fast?1.5:2.5,Math.sqrt((fast?2200000:5000000)/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt((fast?budget:3500000)/(w*h)));
   const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(active==='gpu'){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}

@@ -1,4 +1,4 @@
-import {projectFrame} from './pano-core.js?v=museum6';
+import {projectFrame} from './pano-core.js?v=museum7';
 let token=0,active=null,loaders=[],out,ctx,frame;
 self.onmessage=async e=>{
  const v=e.data;

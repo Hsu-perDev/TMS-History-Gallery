@@ -1,9 +1,9 @@
-import {setupGuide} from './guide.js?v=museum6'
+import {setupGuide} from './guide.js?v=museum7'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
-import {makePanorama} from './collection-panorama.js?v=museum6'
-import {setupPanels} from './panels.js?v=museum6'
-import {setupCinema} from './cinema.js?v=museum6'
+import {makePanorama} from './collection-panorama.js?v=museum7'
+import {setupPanels} from './panels.js?v=museum7'
+import {setupCinema} from './cinema.js?v=museum7'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -31,7 +31,7 @@ const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&texture
  area.dataset.view='still';area.dataset.quality=quality;area.dataset.painted='true';area.dataset.station=String(current);
  area.classList.remove('waiting','load-failed');clearTimeout(loadingTimer);loading.hidden=true;
  projectPins(pose);
-},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':'view')+i+'.webp?v=welcome5',upgradeTier:'standard',upgradeDelay:850})
+},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum7',hdWidth:7680,upgradeDelay:280})
 const seen=new Set()
 try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
 const say=text=>{
@@ -215,7 +215,7 @@ async function go(i,initial=false){
  try{
    const loaded=await pano.load(here,()=>seq===loadSeq&&mode!=='live');
    if(mode==='live'||seq!==loadSeq||!loaded)return;
-   mode='still';textureReady=true;draw(false)
+   mode='still';textureReady=true;draw(false);setTimeout(()=>{if(seq===loadSeq)pano.prefetch((here+1)%6)},850)
  }catch{
    if(mode!=='live'&&seq===loadSeq){mode='still';textureReady=false;frameReady=false;clearTimeout(loadingTimer);area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
@@ -233,7 +233,7 @@ async function switchLive(){
  liveLoading=true;syncLiveButton();say('載入自由走動模式，仍可先參觀全景');
  try{
    if(!renderer){
-     const {realScene}=await import('./renderer.js?v=museum6');
+     const {realScene}=await import('./renderer.js?v=museum7');
      renderer=await realScene(canvas,data,$('#historyFilm'))
    }
    cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';draw();
