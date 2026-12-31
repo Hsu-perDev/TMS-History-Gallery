@@ -5,11 +5,11 @@ const ROOT='https://tms.howard.taipei/history/';
 const interview='https://tms.howard.taipei/social/en/projects/mackay-2022/talk-details-2/';
 const ABOUT=ROOT+'about';
 const routes=[
- [[1.12,2.25],[2.08,2.23],[2.08,2.92],[1.12,2.92]],
- [[-3.32,-4.66],[-3.32,-2.34]],
- [[3.32,-2.34],[3.32,-4.66]],
- [[-3.32,2.33],[-3.32,4.65]],
- [[3.32,4.65],[3.32,2.33]],
+ [[1.28,2.10],[2.18,2.10],[2.18,2.68],[1.28,2.68]],
+ [[-3.10,-5.12],[-2.50,-5.66],[-2.20,-5.05]],
+ [[3.10,-5.12],[2.50,-5.66],[2.20,-5.05]],
+ [[-3.10,5.12],[-2.50,5.66],[-2.20,5.05]],
+ [[3.10,5.12],[2.50,5.66],[2.20,5.05]],
  [[-1.25,4.90],[1.25,4.90]]
 ];
 const topicList=[
@@ -30,9 +30,9 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  const museum=document.querySelector('#museum');
  const actor=document.createElement('button');actor.id='guideActor';actor.hidden=true;actor.type='button';actor.setAttribute('aria-label','與蘇文魁老師虛擬導覽員對話');
  actor.innerHTML='<span class="guide-shadow"></span><span class="guide-sprite"></span><span class="guide-name">蘇文魁老師 <small>點選導覽</small></span>';area.append(actor);
- const dock=document.createElement('button');dock.id='guideDock';dock.type='button';dock.innerHTML='<span class="guide-dock-avatar"><img src="guide/su-chibi.webp" alt=""></span><span><strong>蘇文魁老師</strong><small>虛擬導覽員</small></span><span class="guide-chat-icon" aria-hidden="true">›</span>';museum.append(dock);
+ const dock=document.createElement('button');dock.id='guideDock';dock.type='button';dock.innerHTML='<span class="guide-dock-avatar"><img src="guide/su-museum6.webp" alt=""></span><span><strong>蘇文魁老師</strong><small>虛擬導覽員</small></span><span class="guide-chat-icon" aria-hidden="true">›</span>';museum.append(dock);
  const dialog=document.createElement('dialog');dialog.id='guideDialog';dialog.setAttribute('aria-labelledby','guideTitle');
- dialog.innerHTML=`<div class="guide-header"><div class="guide-portrait"><img src="guide/su-chibi.webp" alt="蘇文魁老師的示意虛擬角色"></div><div><div class="guide-eyebrow">TMS HISTORY GALLERY</div><h2 id="guideTitle">蘇文魁老師</h2><p>校史虛擬導覽員 · 依公開史料編寫</p></div><button class="guide-close" aria-label="關閉導覽" type="button">×</button></div><div class="guide-conversation" aria-live="polite"></div><div class="guide-topics" aria-label="常見導覽問題"></div><form class="guide-ask"><input aria-label="向虛擬導覽員提問" placeholder="詢問淡江校史、馬偕、文物…" maxlength="180" autocomplete="off"><button type="submit" aria-label="送出問題">送出</button></form><div class="guide-disclaimer">角色為教育用途的示意創作，不是蘇老師本人、真人聊天或聲音複製。內容以<a href="${interview}" target="_blank" rel="noopener">公開訪談</a>及<a href="${ROOT}" target="_blank" rel="noopener">原校史館</a>為依據。</div>`;
+ dialog.innerHTML=`<div class="guide-header"><div class="guide-portrait"><img src="guide/su-museum6.webp" alt="蘇文魁老師的示意虛擬角色"></div><div><div class="guide-eyebrow">TMS HISTORY GALLERY</div><h2 id="guideTitle">蘇文魁老師</h2><p>校史虛擬導覽員 · 依公開史料編寫</p></div><button class="guide-close" aria-label="關閉導覽" type="button">×</button></div><div class="guide-conversation" aria-live="polite"></div><div class="guide-topics" aria-label="常見導覽問題"></div><form class="guide-ask"><input aria-label="向虛擬導覽員提問" placeholder="詢問淡江校史、馬偕、文物…" maxlength="180" autocomplete="off"><button type="submit" aria-label="送出問題">送出</button></form><div class="guide-disclaimer">角色為教育用途的示意創作，不是蘇老師本人、真人聊天或聲音複製。內容以<a href="${interview}" target="_blank" rel="noopener">公開訪談</a>及<a href="${ROOT}" target="_blank" rel="noopener">原校史館</a>為依據。</div>`;
  museum.append(dialog);
  const messages=dialog.querySelector('.guide-conversation'),topics=dialog.querySelector('.guide-topics'),input=dialog.querySelector('input'),sprite=actor.querySelector('.guide-sprite');
  let zone=-1,route=[],distance=0,phase=0,routeLengths=[],routeTotal=0,prev=performance.now(),cam=null,depth=null,initialized=false,model={x:.9,z:3.3,row:0,col:0,yaw:0,visible:false},last=0;
@@ -42,7 +42,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(i===zone)return;zone=i;
   if(kind==='hall')route=routes[i]||routes[0];else if(i===0)route=[[1.23,2.46],[2.16,2.46],[2.16,3.72],[1.23,3.72]];else{
    const n=i-1,z=n<4?-6.15+3.35*n:n<8?-6.15+3.35*(n-4):-8.1,side=n<4?-1:n<8?1:0;
-   route=side?[[side*2.30,z-1.50],[side*2.30,z+1.50]]:[[-1.85,-6.85],[1.85,-6.85]];
+   route=side?[[side*.45,z-1.35],[side*.45,z+1.35],[side*.12,z+1.35],[side*.12,z-1.35]]:[[-1.5,-3.8],[1.5,-3.8]];
   }
   // Smooth closed loops: round corners within the corridor rather than snapping at each waypoint.
   if(route.length===2){
@@ -66,7 +66,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=museum6';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=museum6#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=museum6#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -97,34 +97,34 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   return (depth[n]||65535)/1024>d-.18
  }
  function project(){
-  if(!cam||!cam.ready||dialog.open){actor.hidden=true;model.visible=false;return}
+  if(!cam||!cam.ready||document.querySelector('dialog[open]')){actor.hidden=true;model.visible=false;return}
   const {s,w,h,mode}=cam,sy=Math.sin(s.yaw),cy=Math.cos(s.yaw),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=h*.5/Math.tan(s.fov*.5);
   const dx=model.x-s.x,dz=model.z-s.z,fd=sy*dx-cy*dz;
   function p(y){const dy=y-s.y,d=fd*cp+dy*sp;return {d,x:w*.5+f*(cy*dx+sy*dz)/d,y:h*.5-f*(dy*cp-fd*sp)/d}}
-  const feet=p(0),head=p(1.56),height=(feet.y-head.y)*256/216,width=height*192/256,cx=(feet.x+head.x)*.5;
-  const visible=feet.d>.75&&head.d>.6&&Number.isFinite(height)&&height>35&&height<h*.78&&cx>-width*.08&&cx<w+width*.08&&head.y<h-85&&feet.y>60&&(ahead(model,.75)&&ahead(model,1.40));
+  const feet=p(0),head=p(1.32),height=(feet.y-head.y)*224/189,width=height*208/224,cx=(feet.x+head.x)*.5;
+  const visible=feet.d>.75&&head.d>.6&&Number.isFinite(height)&&height>35&&height<h*.46&&cx>width*.25&&cx<w-width*.25&&head.y>80&&feet.y<document.querySelector('#lower').getBoundingClientRect().top-5&&feet.y>100&&(ahead(model,.75)&&ahead(model,1.40));
   model.visible=visible;actor.hidden=!visible;if(!visible)return;
   actor.classList.toggle('gpu-character',mode==='live');
-  actor.style.transform='translate3d('+(cx-width/2)+'px,'+(feet.y-height*237/256)+'px,0)';
+  actor.style.transform='translate3d('+(cx-width/2)+'px,'+(feet.y-height*208/224)+'px,0)';
   if(Math.abs((parseFloat(actor.style.width)||0)-width)>.5){actor.style.width=width+'px';actor.style.height=height+'px'}
   actor.dataset.frame=model.row;
-  sprite.style.backgroundPosition=(model.col/7*100)+'% '+(model.row/12*100)+'%';
+  sprite.style.backgroundPosition=(model.col/11*100)+'% '+(model.row/16*100)+'%';
  }
  let raf=0,disposed=false;
  function walk(now){
   if(disposed)return;
   if(document.hidden){prev=now;raf=requestAnimationFrame(walk);return}
   // Move at up to the display refresh rate; use a 12-pose gait around a continuous path.
-  if(now-last<31){raf=requestAnimationFrame(walk);return}
+  if(now-last<24){raf=requestAnimationFrame(walk);return}
   last=now;setZone(current());
   const dt=Math.min(.085,Math.max(0,(now-prev)/1000));prev=now;
-  const moving=!dialog.open&&!reduced;
-  if(moving&&routeTotal){distance=(distance+dt*.47)%routeTotal;phase=(phase+dt*1.65)%1}
+  const moving=!!cam?.ready&&!document.querySelector('dialog[open]')&&!reduced;
+  if(moving&&routeTotal){distance=(distance+dt*.42)%routeTotal;phase=(phase+dt*1.1)%1}
   let rest=distance,i=0;while(i<routeLengths.length-1&&rest>routeLengths[i])rest-=routeLengths[i++];
   const a=route[i],b=route[(i+1)%route.length],t=rest/Math.max(.001,routeLengths[i]),dx=b[0]-a[0],dz=b[1]-a[1];
   model.x=a[0]+t*dx;model.z=a[1]+t*dz;model.yaw=Math.atan2(dx,dz);
-  if(cam){const cameraAngle=Math.atan2(cam.s.x-model.x,cam.s.z-model.z),rel=(cameraAngle-model.yaw+TAU)%TAU;model.col=Math.round(rel/(PI/4))%8}
-  model.row=moving?1+Math.floor(phase*12):0;project();
+  if(cam){const cameraAngle=Math.atan2(cam.s.x-model.x,cam.s.z-model.z),rel=(cameraAngle-model.yaw+TAU)%TAU;model.col=Math.round(rel/(TAU/12))%12}
+  model.row=moving?1+Math.floor(phase*16):0;project();
   raf=requestAnimationFrame(walk)
  }
  setZone(current());raf=requestAnimationFrame(walk);

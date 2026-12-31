@@ -1,7 +1,8 @@
 // Shared pixel projection. When hardware WebGL is unavailable, this runs in a worker,
 // not on the UI thread. Bilinear filtering is used even while dragging.
 const PI=Math.PI,TAU=PI*2;
-function fastAtan(y,x){const a=Math.abs(y),b=Math.abs(x),t=Math.min(a,b)/(Math.max(a,b)+1e-9);let r=(PI*.25+.273*(1-t))*t;if(a>b)r=PI*.5-r;if(x<0)r=PI-r;return y<0?-r:r}
+const lut=Float64Array.from({length:2049},(_,i)=>Math.atan(i/2048));
+function fastAtan(y,x){const a=Math.abs(y),b=Math.abs(x),t=2048*Math.min(a,b)/(Math.max(a,b)||1),i=Math.floor(t);let r=lut[i]+((lut[Math.min(i+1,2048)]-lut[i])*(t-i));if(a>b)r=PI*.5-r;if(x<0)r=PI-r;return y<0?-r:r}
 export function projectFrame(pixels,sw,sh,frame,W,H,s,fast){
  const arr=new Uint32Array(frame.data.buffer),sy=Math.sin(s.yaw),cy=Math.cos(s.yaw),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=2*Math.tan(s.fov/2)/H,rad=sw/TAU,atan=fast?fastAtan:Math.atan2;
  const uc=new Float32Array(W),uu=new Float32Array(W);for(let x=0;x<W;x++){const u=(x+.5-W*.5)*f;uc[x]=u;uu[x]=u*u}

@@ -1,7 +1,7 @@
-import {setupGuide} from './guide.js?v=welcome51'
+import {setupGuide} from './guide.js?v=museum6'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=welcome5';
+import {makePanorama} from './collection-panorama.js?v=museum6';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -13,13 +13,20 @@ const labels=['藤椅','算術課本','學生手冊','橄欖球衣','紀念銀�
 const cases=artifacts.map((a,i)=>({x:i<4?-4.15:i<8?4.15:0,z:i<4?-6.15+3.35*i:i<8?-6.15+3.35*(i-4):-8.1,yaw:i<4?-P/2:i<8?P/2:0,a}));
 const nodes=[{id:'entry',name:'器物與時光',label:'入口',x:0,z:8.15,yaw:0,pitch:0},...cases.map((c,i)=>({id:c.a.id,name:labels[i],label:labels[i],x:c.x-Math.sin(c.yaw)*2.85,z:c.z+Math.cos(c.yaw)*2.85,yaw:c.yaw,pitch:0}))];
 let current=0,desired=0,state={x:0,y:1.68,z:8.15,yaw:0,pitch:0,zoom:1,fov:P/3},ready=false,loadSeq=0,showPins=true,frame=0,finish=0,statusTimer=0,idlePrefetch=0,viewTimer=0;
-let width=0,height=0;
+let width=0,height=0,paintedState=null,textureReady=false,stillReady=false,pendingStill='';
 let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0,enginePromise=null,engine=null,liveGeneration=0;
 const text=(id,val)=>byId(id).textContent=val;
 const b=(className,html,fn)=>{let el=document.createElement('button');el.className=className;el.innerHTML=html;el.type='button';el.onclick=fn;return el};
 const strip=$('#strip'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[],indexButtons=[];
 function say(message){text('status',message);$('#status').classList.add('on');clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').classList.remove('on'),2400)}
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(ready)draw(false)},quality=>{if(ready){if(room.dataset.painted!=='true')room.dataset.painted='true';if(room.dataset.quality!==quality)room.dataset.quality=quality}});
+const loading=$('#loadingRoom');
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},(quality,pose,pw,ph)=>{
+ if(!textureReady||pw!==width||ph!==height)return;
+ paintedState=pose;ready=true;room.dataset.painted='true';room.dataset.station=String(current);room.dataset.quality=quality;room.dataset.view='ready';
+ const n=nodes[current],ratio=width/height,sharp=stillReady&&ratio>=.92&&ratio<=1.777&&Math.abs(pose.yaw-n.yaw)<.0001&&Math.abs(pose.pitch-n.pitch)<.0001&&Math.abs(pose.zoom-1)<.001;
+ if(sharp&&pendingStill)room.style.backgroundImage='url("'+pendingStill+'")';room.dataset.sharp=String(sharp);room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
+ guide.view(pose,width,height,true,'still');projectPins(pose);
+});
 const guide=setupGuide({area:room,kind:'collection',current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
  const n=nodes[i],el=b('',`<div><img src="objects/thumb-${n.id}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
@@ -44,29 +51,24 @@ function updateFov(){
  const ratio=width/Math.max(height,1),base=Math.min(1.20,Math.max(Math.tan(P/6),.496/ratio));
  state.fov=Math.min(1.945,2*Math.atan(base/state.zoom));$('#in').disabled=state.zoom>=2.89;$('#out').disabled=state.zoom<=.71;
 }
-function projectPins(){
- const sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),f=height*.5/Math.tan(state.fov*.5),occupied=[];
- const portal=$('#returnPortal'),dx=-state.x,dy=2.42-state.y,dz=9.42-state.z,fd=sy*dx-cy*dz,depth=fd*cp+dy*sp;
+function projectPins(pose=paintedState||state){
+ const sy=Math.sin(pose.yaw),cy=Math.cos(pose.yaw),sp=Math.sin(pose.pitch),cp=Math.cos(pose.pitch),f=height*.5/Math.tan(pose.fov*.5),occupied=[];
+ const portal=$('#returnPortal'),dx=-pose.x,dy=2.42-pose.y,dz=9.42-pose.z,fd=sy*dx-cy*dz,depth=fd*cp+dy*sp;
  const px=width*.5+f*(cy*dx+sy*dz)/depth,py=height*.5-f*(dy*cp-fd*sp)/depth;
  portal.hidden=!(ready&&depth>.25&&px>68&&px<width-68&&py>100&&py<height-155);
  if(!portal.hidden){portal.style.left=px+'px';portal.style.top=py+'px'}
- const lower=$('#lower').getBoundingClientRect().top;
- const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-state.x,c.z-state.z)})).sort((a,b)=>a.dist-b.dist);
+ const lower=$('#lower').getBoundingClientRect().top,blockedRects=[...document.querySelectorAll('#guideDock,header')].map(el=>el.getBoundingClientRect());
+ const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-pose.x,c.z-pose.z)})).sort((a,b)=>a.dist-b.dist);
  for(const {c,i,dist} of order){
-   const el=hotspots[i],x=c.x-state.x,y=1.86-state.y,z=c.z-state.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
-   const front=(c.x-state.x)*Math.sin(c.yaw)+(state.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
-   const ok=ready&&showPins&&depth>.30&&dist<12.9&&front>0&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
+   const el=hotspots[i],x=c.x-pose.x,y=1.86-pose.y,z=c.z-pose.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
+   const front=(c.x-pose.x)*Math.sin(c.yaw)+(pose.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
+   const blocked=blockedRects.some(r=>{return sx>r.left-20&&sx<r.right+20&&yy>r.top-20&&yy<r.bottom+20});
+   const ok=ready&&!blocked&&showPins&&depth>.30&&dist<12.9&&front>0&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
    el.hidden=!ok;if(!ok)continue;
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function draw(fast=false){if(!width||!height)return;updateFov();guide.view(state,width,height,ready,'still');
- if(ready){
- // Use the native, single-perspective render at matching station orientation:
- // avoid resampling the spherical image, even at high display pixel density.
- const n=nodes[current],ratio=width/height,sharp=ratio>=.92&&ratio<=1.777&&Math.abs(state.yaw-n.yaw)<.0001&&Math.abs(state.pitch-n.pitch)<.0001&&Math.abs(state.zoom-1)<.001;
- if(room.dataset.sharp!==String(sharp))room.dataset.sharp=String(sharp);pano.draw(state,width,height,fast);projectPins()
- }}
+function draw(fast=false){if(!width||!height)return;updateFov();if(textureReady)try{pano.draw(state,width,height,fast)}catch{ready=false;textureReady=false;room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins();guide.view(state,width,height,false,'still')}}
 function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),125)})}
 function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
@@ -77,22 +79,27 @@ function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slo
 async function go(i,initial=false){
  const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
  if(!initial)touched();
- updateHeading(next);ready=false;room.classList.add('waiting');room.classList.remove('load-failed');room.removeAttribute('data-view');delete room.dataset.painted;delete room.dataset.sharp;guide.view(state,width,height,false,'still');
- // Show the new viewpoint's light, small still straight away, while the 360° texture decodes.
- room.style.backgroundImage=`url("objects/room-${nodes[next].id}.webp?v=gallery4")`;
+ updateHeading(next);ready=false;textureReady=false;stillReady=false;clearTimeout(finish);room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
- clearTimeout(viewTimer);viewTimer=setTimeout(()=>{if(seq===loadSeq)$('#loadingRoom').hidden=false},250);
+ clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
+ viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
+ const photo=new Image();photo.src='objects/room-'+nodes[next].id+'.webp?v=gallery4';
+ photo.decode().then(()=>{if(seq!==loadSeq)return;stillReady=true;pendingStill=photo.src;
+  if(ready)draw(false)
+ }).catch(()=>{});
  try{
-  await pano.load(next,()=>seq===loadSeq);
-  if(seq!==loadSeq)return;
-  current=next;resetState(current);ready=true;room.classList.remove('waiting');room.dataset.view='ready';draw(false);prefetchNext(current);
+  const loaded=await pano.load(next,()=>seq===loadSeq);
+  if(seq!==loadSeq||!loaded)return;
+  current=next;resetState(current);textureReady=true;
+  if(stillReady)pendingStill=photo.src;draw(false);prefetchNext(current);
  }catch{
   if(seq!==loadSeq)return;
-  ready=false;current=next;resetState(current);room.classList.add('load-failed');say('全景暫時無法載入。可點選下方展區重試，或使用文物圖錄。')
- }finally{if(seq===loadSeq){clearTimeout(viewTimer);$('#loadingRoom').hidden=true;room.classList.remove('waiting')}}
+  ready=false;textureReady=false;current=next;resetState(current);clearTimeout(viewTimer);room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;
+ }
 }
-function direction(x,y){const u=(2*x-width)/height*Math.tan(state.fov/2),v=(1-2*y/height)*Math.tan(state.fov/2),f=Math.cos(state.pitch)-v*Math.sin(state.pitch);return {x:f*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-f*Math.cos(state.yaw)+u*Math.sin(state.yaw)}}
-function pick(x,y){
+function direction(x,y){const state=paintedState||getState();const u=(2*x-width)/height*Math.tan(state.fov/2),v=(1-2*y/height)*Math.tan(state.fov/2),f=Math.cos(state.pitch)-v*Math.sin(state.pitch);return {x:f*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-f*Math.cos(state.yaw)+u*Math.sin(state.yaw)}}
+function getState(){return state}
+function pick(x,y){const state=paintedState||getState();
  const d=direction(x,y);let best=-1,near=1e6;
  for(let i=0;i<cases.length;i++){const c=cases[i],sx=i<8?.77:1.24,sz=i<8?1.24:.77;
   let a=0,b=1e6;
@@ -104,7 +111,7 @@ function pick(x,y){
  }
  return best;
 }
-function ground(x,y){
+function ground(x,y){const state=paintedState||getState();
  const d=direction(x,y);if(d.y>-.12)return null;
  const t=-state.y/d.y,xx=state.x+d.x*t,zz=state.z+d.z*t;
  if(Math.abs(xx)>3.05||zz<-8.4||zz>9)return null;
@@ -142,6 +149,7 @@ function endPointer(e){
 room.addEventListener('pointerup',endPointer);room.addEventListener('pointercancel',endPointer);room.addEventListener('lostpointercapture',endPointer);
 room.addEventListener('pointerleave',()=>$('#ground').hidden=true);
 room.addEventListener('wheel',e=>{if(!ready)return;e.preventDefault();touched();setZoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false});
+loading.querySelector('button').onclick=()=>go(desired,true);
 $('#prevStop').onclick=()=>go(desired-1);$('#nextStop').onclick=()=>go(desired+1);
 $('#reset').onclick=()=>{if(!ready){go(desired);return}resetState(current);draw();$('#tip').classList.remove('gone')};
 $('#in').onclick=()=>setZoom(state.zoom*1.22);$('#out').onclick=()=>setZoom(state.zoom/1.22);
@@ -205,7 +213,7 @@ function showModelSurface(){
  $('#photoPanel').hidden=!photoMode;
  $('#modelTools').hidden=photoMode;
  $('#modelTab').setAttribute('aria-pressed',String(!photoMode&&!viewerLive));$('#photoTab').setAttribute('aria-pressed',String(photoMode));$('#liveTab').setAttribute('aria-pressed',String(!photoMode&&viewerLive));
- text('viewerStatus',photoMode?'校史館原始影像 · 點選縮圖切換':viewerLive?'拖曳旋轉 · 雙指或滾輪縮放':'拖曳旋轉 · 快速預覽（12 個視角）');
+ text('viewerStatus',photoMode?(artifacts[objIndex]?.pics.length>1?'校史館原始影像 · 點選縮圖切換':'校史館原始影像'):viewerLive?'拖曳旋轉 · 雙指或滾輪縮放':'拖曳旋轉 · 快速預覽（12 個視角）');
  requestModel();
 }
 function disposeWorld(){
@@ -219,7 +227,7 @@ async function startViewer(){
  const token=++liveGeneration,v=atlasVersion,id=artifacts[objIndex]?.id;
  stopAuto();photoMode=false;$('#liveTab').disabled=true;text('viewerStatus','即時 3D 載入中…');
  try{
-  enginePromise ||= import('./artifacts-engine.js?v=collection-2');
+  enginePromise ||= import('./artifacts-engine.js?v=museum6');
   engine=await enginePromise;
   if(!dialog.open||token!==liveGeneration||v!==atlasVersion)return;
   if(!viewerRenderer){viewerRenderer=engine.newEngine(modelCanvas,false);modelCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loseViewer()},{once:true})}
@@ -241,6 +249,7 @@ function openObject(i){
  text('objectStory',a.story);text('objectDetail',a.detail);text('objectCount',(objIndex+1)+' / '+N);
  $('#sourceLink').href=museumSource+a.ref;
  $('#photoAlternates').replaceChildren(...a.pics.map(([id,caption],k)=>{let el=b('',`<img src="art/${id}.webp" alt="">`,()=>loadPhoto(k));el.setAttribute('aria-label',caption);return el}));
+ $('#photoAlternates').hidden=a.pics.length<=1;
  photoIndex=0;$('#originalPhoto').removeAttribute('src');photoMode=false;angle=.26;tilt=a.id==='book'||a.id==='ledger'?.37:.22;zoom=1;
  atlasReady=false;const v=++atlasVersion;
  spinnerReset(a);

@@ -421,3 +421,22 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 @media(max-width:1050px){.exit-entrance{padding:6px}header nav{gap:14px}}
 @media(max-width:650px){#liveMode{display:none}.exit-entrance{font-size:0;padding:7px 8px}.exit-entrance::before{content:'←';font-size:15px;line-height:1}.exit-entrance span{display:none}header nav{gap:1px}}
 @media(max-width:650px){body:not(.collection-page) #full{display:none}}
+/* Atomic scene switches: retain the previous image while the next panorama decodes. */
+.scene-loading,#loadingRoom.scene-loading{position:absolute;z-index:8;top:48%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:11px;padding:12px 18px;border:1px solid #ddc08f88;border-radius:8px;background:#211b15f2;color:#fff0d7;font-size:14px;pointer-events:auto;box-shadow:0 10px 35px #0005;max-width:calc(100vw - 34px);width:max-content}
+.scene-loading button{min-height:44px;padding:0 13px;background:#d5b27c;color:#2f271a;border-radius:5px;font-weight:700}
+.scene-loading .loading-dot{width:11px;height:11px;flex:0 0 11px;border:2px solid #e5c58b;border-top-color:transparent;border-radius:50%;animation:sceneSpin .8s linear infinite}
+.scene-loading:has(button:not([hidden])) .loading-dot{animation:none;background:#d7b474;border:0}
+@keyframes sceneSpin{to{transform:rotate(360deg)}}
+#space.waiting #pins{transition:none}
+#cinemaScreen,#wallMedia{pointer-events:none;cursor:inherit}
+#wallPlay{inset:auto;width:148px;height:148px;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:auto;border-radius:50%;background:none}
+#wallPlay .film-wall-label{display:none}
+#cinemaScreen.playing #wallPlay:hover,#cinemaScreen.playing:focus-within #wallPlay{opacity:1;background:none}
+#wallExpand{pointer-events:auto}
+#cinemaScreen.depth-rendered #wallPlay,#cinemaScreen.depth-rendered #wallExpand{pointer-events:none}
+#guideActor{pointer-events:none}
+#guideActor .guide-sprite{background-image:url(guide/su-museum6-walk.webp);background-size:1200% 1700%;clip-path:inset(5% 21% 5% 21%);pointer-events:auto;cursor:pointer}
+#guideActor .guide-name{pointer-events:auto;cursor:pointer}
+#guideActor.gpu-character .guide-sprite{pointer-events:none}
+.guide-dock-avatar img,.guide-portrait img{transform:none;object-position:center;object-fit:cover}
+@media(prefers-reduced-motion:reduce){.scene-loading .loading-dot,.pin i:before{animation:none!important}}

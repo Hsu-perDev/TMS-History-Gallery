@@ -6,3 +6,10 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Preserve the whole facade on portrait devices instead of cropping to a single arch. */
 @media(max-width:760px){.facade{top:74px;height:clamp(205px,64vw,400px);min-height:0}.facade img{object-position:54% 51%}.atmosphere{height:calc(74px + clamp(205px,64vw,400px));background:linear-gradient(180deg,#192b20 0%,#192b20 19%,transparent 30%,transparent 76%,#203126 100%)}.welcome{margin-top:clamp(198px,61vw,384px)}}
+/* Museum welcome typography and device-safe touch targets. */
+body{overflow-x:hidden}
+.entrance{padding-top:max(clamp(25px,4.2vw,72px),env(safe-area-inset-top));padding-bottom:max(clamp(25px,4.2vw,72px),env(safe-area-inset-bottom))}
+.archive{min-height:44px}
+.description{max-width:490px;letter-spacing:.025em}
+.description span{display:block;text-wrap:pretty}
+@media(max-width:760px){.entrance{padding-top:max(15px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}.masthead{min-height:44px}.welcome{width:100%;align-self:stretch}.welcome h1{font-size:clamp(30px,8.4vw,51px);text-wrap:balance;letter-spacing:.02em}.description{line-height:1.85;font-size:clamp(13px,3.6vw,16px);letter-spacing:0}.description span{white-space:normal}.archive{min-height:44px}.foot{margin-top:24px}}

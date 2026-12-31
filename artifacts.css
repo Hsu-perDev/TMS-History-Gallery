@@ -121,3 +121,19 @@ dialog{margin:auto;border:1px solid #baa074;border-radius:10px;padding:0;max-hei
 .collection-page .pin.read:after{background:#f2d496}
 .collection-page #space[data-view="ready"] canvas{transition:none}
 @media(max-width:650px){.collection-page #guideDock{left:12px}.collection-page #space #guideActor .guide-name{font-size:10px}.collection-page #heading h1{max-width:155px}}
+/* Full-height object viewer: photographs, captions and navigation remain inside the dialog. */
+.collection-page #space.waiting[data-view="ready"] canvas:not([hidden]),.collection-page #space.load-failed[data-view="ready"] canvas:not([hidden]){opacity:1}
+.collection-page #space[data-sharp="true"] canvas{opacity:0!important}
+.object-dialog{height:min(760px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);grid-template-rows:minmax(0,1fr)}
+.object-dialog .viewer{min-height:0;height:100%;overflow:hidden}
+.object-dialog .object-info{max-height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.object-dialog #photoPanel{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-content:stretch;align-items:center;gap:8px;padding:66px 22px 10px}
+.object-dialog #originalPhoto{width:100%;height:100%;max-height:none;min-height:0;object-fit:contain;box-shadow:none}
+.object-dialog #photoAlternates{justify-content:center;flex-wrap:wrap;max-height:90px;overflow:auto}
+.object-dialog #photoAlternates button{min-width:44px;min-height:44px}
+.object-dialog #photoCaption{font-size:12px;line-height:1.45;max-height:3.2em;overflow:auto}
+.object-dialog .view-tabs button{min-height:40px}
+.object-dialog .model-controls button{min-height:39px}
+.object-dialog .x{width:44px;height:44px;line-height:42px}
+@media(max-width:650px){.object-dialog{height:auto;max-height:calc(100dvh - 16px);overflow:auto}.object-dialog .viewer{position:relative;height:clamp(300px,52dvh,520px);max-height:none;min-height:0}.object-dialog .object-info{max-height:none;overflow:visible}.object-dialog .view-tabs button{min-height:38px;padding:5px 8px}.object-dialog .model-controls button{min-height:37px;min-width:37px;padding:4px 6px}.object-dialog #photoPanel{padding:57px 11px 8px;gap:6px}.object-dialog .x{width:40px;height:40px;line-height:38px}.object-dialog #photoCaption{font-size:11px}}
+@media(max-width:360px){.object-dialog .view-tabs button{font-size:10px;padding:5px 6px}}

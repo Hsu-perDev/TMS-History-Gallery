@@ -1,7 +1,8 @@
 // Progressive, demand-driven panorama: lightweight first image, sharper texture when
 // available. Hardware uses a single WebGL draw call; software uses a coalescing worker.
-import {projectFrame} from './pano-core.js';
+import {projectFrame} from './pano-core.js?v=museum6';
 export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
+ let budget=850000;
  let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',upgradeTimer,abortFetch,firstPending,workerInflight=false,queued,serial=0;
  const mobile=matchMedia('(max-width:650px)').matches||navigator.connection?.saveData||Number(navigator.deviceMemory||8)<4;
  const saveData=navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType);
@@ -11,14 +12,15 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=gallery4',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=museum6',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
      workerInflight=false;
      if(v.type==='frame'){if(v.token===seq&&validNow()){
        const im=v.bitmap;if(cpu.width!==im.width||cpu.height!==im.height){cpu.width=im.width;cpu.height=im.height}
-       ctx.drawImage(im,0,0);onPaint?.(v.tier||quality);im.close()
+       ctx.drawImage(im,0,0);if(v.fast&&v.ms)budget=Math.max(410000,Math.min(1150000,budget*Math.max(.75,Math.min(1.16,45/v.ms))));
+       onPaint?.(v.tier||quality,v.s,v.w,v.h,v.fast);im.close()
       }else v.bitmap.close()}
      if(queued){const next=queued;queued=null;sendDraw(next)}return
     }
@@ -52,20 +54,21 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(active==='worker'){
    return new Promise((resolve,reject)=>{if(tier==='preview'||!ready)firstPending={resolve,reject};else resolve(true);worker.postMessage({type:'load',url,tier,token:id})})
   }
-  let cancel=new AbortController();abortFetch=cancel;
+  let cancel=new AbortController();abortFetch=cancel;const timeout=setTimeout(()=>cancel.abort(),14000);
   try{
    const r=await fetch(url,{signal:cancel.signal});if(!r.ok)throw Error('texture unavailable');
    const blob=await r.blob();if(id!==seq||!validNow())return false;
    let im;if(window.createImageBitmap)im=await createImageBitmap(blob);else{let objURL=URL.createObjectURL(blob);try{im=new Image();im.src=objURL;await im.decode()}finally{URL.revokeObjectURL(objURL)}}
    if(id!==seq||!validNow()){im.close?.();return false}
    if(active==='gpu'){
+    if(im.width>maxTexture||im.height>maxTexture){const c=document.createElement('canvas'),r=Math.min(maxTexture/im.width,maxTexture/im.height);c.width=Math.floor(im.width*r);c.height=Math.floor(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close?.();im=c}
     gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
     if(gl.getError()!==gl.NO_ERROR){im.close?.();throw Error('texture exceeds available GPU memory')}
    }else{
     const c=document.createElement('canvas');c.width=sw=im.width;c.height=sh=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);pixels=new Uint32Array(g.getImageData(0,0,sw,sh).data.buffer);c.width=c.height=1
    }
    im.close?.();ready=true;quality=tier;if(tier!=='preview')onUpgrade?.();return true
-  }finally{if(abortFetch===cancel)abortFetch=null}
+  }finally{clearTimeout(timeout);if(abortFetch===cancel)abortFetch=null}
  }
  async function load(i,valid=()=>true){
   const id=++seq;current=i;validNow=valid;ready=false;quality='preview';clearTimeout(upgradeTimer);abortFetch?.abort();firstPending?.reject(Error('View changed'));firstPending=null;queued=null;
@@ -77,25 +80,25 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
    let tier=options.upgradeTier||(!mobile&&(active!=='gpu'||maxTexture>=6144)?'hd':'standard');
    if(quality===tier)return;
    try{await requestTier(i,tier,id)}catch{if(tier==='hd'&&id===seq)requestTier(i,'standard',id).catch(()=>{})}
-  },options.upgradeDelay??220);
+  },options.upgradeDelay??740);
   return true
  }
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}
  function draw(s,w,h,fast){
   if(!ready||!w||!h)return;
-  const scale=active==='gpu'?Math.min(devicePixelRatio||1,fast?1.25:2,Math.sqrt((fast?1500000:3600000)/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt((fast?550000:1850000)/(w*h)));
+  const scale=active==='gpu'?Math.min(devicePixelRatio||1,fast?1.25:2,Math.sqrt((fast?1800000:4200000)/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt((fast?budget:2500000)/(w*h)));
   const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(active==='gpu'){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
-   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality);return
+   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
   }
   if(active==='worker'){
-   const v={type:'draw',token:seq,serial:++serial,W,H,s:{yaw:s.yaw,pitch:s.pitch,fov:s.fov},fast};
+   const v={type:'draw',token:seq,serial:++serial,W,H,w,h,s:{...s},fast};
    if(workerInflight)queued=v;else sendDraw(v);return
   }
   if(!pixels||!ctx)return;
   if(cpu.width!==W||cpu.height!==H){cpu.width=W;cpu.height=H;frame=null}
-  frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast);ctx.putImageData(frame,0,0);onPaint?.(quality)
+  frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast);ctx.putImageData(frame,0,0);onPaint?.(quality,{...s},w,h,fast)
  }
  function prefetch(i){if(saveData)return;fetch(urls(i,'preview'),{cache:'force-cache',priority:'low'}).catch(()=>{})}
  return {load,draw,prefetch,mode:()=>active,quality:()=>quality};
