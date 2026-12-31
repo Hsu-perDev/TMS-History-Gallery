@@ -5,7 +5,7 @@ const ROOT='https://tms.howard.taipei/history/';
 const interview='https://tms.howard.taipei/social/en/projects/mackay-2022/talk-details-2/';
 const ABOUT=ROOT+'about';
 const routes=[
- [[.9,3.30],[2.42,3.25],[2.42,4.25],[1.0,4.25]],
+ [[1.12,2.25],[2.08,2.23],[2.08,2.92],[1.12,2.92]],
  [[-3.32,-4.66],[-3.32,-2.34]],
  [[3.32,-2.34],[3.32,-4.66]],
  [[-3.32,2.33],[-3.32,4.65]],
@@ -40,7 +40,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  if(kind==='hall')fetch('guide/hall-depth.bin',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>depth=new Uint16Array(b)).catch(()=>{});
  function setZone(i){
   if(i===zone)return;zone=i;
-  if(kind==='hall')route=routes[i]||routes[0];else if(i===0)route=[[.85,4.1],[2.12,4.1],[2.12,5.6],[.85,5.6]];else{
+  if(kind==='hall')route=routes[i]||routes[0];else if(i===0)route=[[1.23,2.46],[2.16,2.46],[2.16,3.72],[1.23,3.72]];else{
    const n=i-1,z=n<4?-6.15+3.35*n:n<8?-6.15+3.35*(n-4):-8.1,side=n<4?-1:n<8?1:0;
    route=side?[[side*2.30,z-1.50],[side*2.30,z+1.50]]:[[-1.85,-6.85],[1.85,-6.85]];
   }
@@ -102,7 +102,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   const dx=model.x-s.x,dz=model.z-s.z,fd=sy*dx-cy*dz;
   function p(y){const dy=y-s.y,d=fd*cp+dy*sp;return {d,x:w*.5+f*(cy*dx+sy*dz)/d,y:h*.5-f*(dy*cp-fd*sp)/d}}
   const feet=p(0),head=p(1.56),height=(feet.y-head.y)*256/216,width=height*192/256,cx=(feet.x+head.x)*.5;
-  const visible=feet.d>.75&&head.d>.6&&Number.isFinite(height)&&height>35&&height<h*1.1&&cx>-width*.35&&cx<w+width*.35&&head.y<h-85&&feet.y>60&&(ahead(model,.75)&&ahead(model,1.40));
+  const visible=feet.d>.75&&head.d>.6&&Number.isFinite(height)&&height>35&&height<h*.78&&cx>-width*.08&&cx<w+width*.08&&head.y<h-85&&feet.y>60&&(ahead(model,.75)&&ahead(model,1.40));
   model.visible=visible;actor.hidden=!visible;if(!visible)return;
   actor.classList.toggle('gpu-character',mode==='live');
   actor.style.transform='translate3d('+(cx-width/2)+'px,'+(feet.y-height*237/256)+'px,0)';
@@ -119,7 +119,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   last=now;setZone(current());
   const dt=Math.min(.085,Math.max(0,(now-prev)/1000));prev=now;
   const moving=!dialog.open&&!reduced;
-  if(moving&&routeTotal){distance=(distance+dt*.47)%routeTotal;phase=(phase+dt*1.38)%1}
+  if(moving&&routeTotal){distance=(distance+dt*.47)%routeTotal;phase=(phase+dt*1.65)%1}
   let rest=distance,i=0;while(i<routeLengths.length-1&&rest>routeLengths[i])rest-=routeLengths[i++];
   const a=route[i],b=route[(i+1)%route.length],t=rest/Math.max(.001,routeLengths[i]),dx=b[0]-a[0],dz=b[1]-a[1];
   model.x=a[0]+t*dx;model.z=a[1]+t*dz;model.yaw=Math.atan2(dx,dz);

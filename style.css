@@ -416,7 +416,7 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 #space[data-view="still"] #panoGpu:not([hidden]){opacity:1}
 #space[data-view="still"] #pano[hidden]{display:none}
 #liveMode[aria-pressed="true"]{color:#f9ce82}
-.exit-entrance{font-size:13px;white-space:nowrap;color:#efd6a6;text-decoration:none;padding:8px;border:1px solid #c8ad7a66;border-radius:4px}
+.exit-entrance{pointer-events:auto;font-size:13px;white-space:nowrap;color:#efd6a6;text-decoration:none;padding:8px;border:1px solid #c8ad7a66;border-radius:4px}
 .exit-entrance:hover{background:#725b36}
 @media(max-width:1050px){.exit-entrance{padding:6px}header nav{gap:14px}}
 @media(max-width:650px){#liveMode{display:none}.exit-entrance{font-size:0;padding:7px 8px}.exit-entrance::before{content:'←';font-size:15px;line-height:1}.exit-entrance span{display:none}header nav{gap:1px}}

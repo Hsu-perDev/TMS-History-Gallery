@@ -1,4 +1,4 @@
-import {setupGuide} from './guide.js?v=welcome5'
+import {setupGuide} from './guide.js?v=welcome51'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
 import {makePanorama} from './collection-panorama.js?v=welcome5';
