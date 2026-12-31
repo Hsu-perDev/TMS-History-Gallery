@@ -116,9 +116,9 @@ export async function realScene(canvas,model,video){
  const posterTex=await loader.loadAsync('media/film-poster.webp');posterTex.colorSpace=T.NoColorSpace;
  const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
- const personTexture=await loader.loadAsync('guide/su-wenkui-walk.webp');personTexture.colorSpace=T.NoColorSpace;personTexture.repeat.set(1/8,1/6);personTexture.minFilter=T.LinearFilter;personTexture.magFilter=T.LinearFilter;personTexture.generateMipmaps=false;
+ const personTexture=await loader.loadAsync('guide/su-chibi-walk.webp');personTexture.colorSpace=T.NoColorSpace;personTexture.repeat.set(1/8,1/13);personTexture.minFilter=T.LinearFilter;personTexture.magFilter=T.LinearFilter;personTexture.generateMipmaps=false;
  const personMat=new T.SpriteMaterial({map:personTexture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false});
- const person=new T.Sprite(personMat);person.scale.set(2.10*208/352,2.10,1);person.center.set(.5,.5);room.add(person);person.visible=false;
+ const person=new T.Sprite(personMat);person.scale.set(1.85*192/256,1.85,1);person.center.set(.5,.5);room.add(person);person.visible=false;
  let mirrorKey='',videoMap=false;
  return function draw(state,w,h,fast,avatar){
    let ratio=Math.min(fast?1.1:1.85,devicePixelRatio||1,Math.sqrt((fast?1300000:3650000)/(w*h)))
@@ -129,7 +129,7 @@ export async function realScene(canvas,model,video){
    const {x,y,z,yaw,pitch,fov}=state;
    cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.updateProjectionMatrix()
    if(video.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
-   person.visible=!!avatar?.visible;if(person.visible){person.position.set(avatar.x,1.02,avatar.z);personTexture.offset.set(avatar.col/8,1-(avatar.row+1)/6)}
+   person.visible=!!avatar?.visible;if(person.visible){person.position.set(avatar.x,.79,avatar.z);personTexture.offset.set(avatar.col/8,1-(avatar.row+1)/13)}
    const key=[x,y,z,yaw,pitch,fov,rw,rh].join('/');
    if(key!==mirrorKey){mirrorKey=key;ground.visible=false;const visible=person.visible;person.visible=false;
     cam.position.set(x,-y,z);cam.rotation.set(-pitch,-yaw,0,'YXZ');engine.setRenderTarget(mirror);engine.render(room,cam);person.visible=visible;ground.visible=true}

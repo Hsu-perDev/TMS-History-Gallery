@@ -370,8 +370,8 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 @media(max-height:540px){#filmDock,#artifactWing{top:56px}#filmDock #filmShortcut{min-height:40px}#artifactWing{min-height:40px;padding:6px 9px}}
 
 /* Fully projected, walking docent + short, source-linked local Q&A. */
-#guideActor{position:absolute;z-index:1;display:block;transform:translateX(-50%);touch-action:manipulation;outline-offset:3px;background:none;pointer-events:auto;isolation:isolate}
-#guideActor .guide-sprite{display:block;position:absolute;inset:0;background:url(guide/su-wenkui-walk.webp) no-repeat;background-size:800% 600%;pointer-events:none;filter:drop-shadow(3px 1px 2px #110e0a30)}
+#guideActor{position:absolute;z-index:1;display:block;left:0;top:0;will-change:transform;touch-action:manipulation;outline-offset:3px;background:none;pointer-events:auto;isolation:isolate}
+#guideActor .guide-sprite{display:block;position:absolute;inset:0;background:url(guide/su-chibi-walk.webp) no-repeat;background-size:800% 1300%;pointer-events:none;filter:none}
 #guideActor .guide-shadow{position:absolute;left:21%;right:21%;bottom:4%;height:5%;border-radius:50%;background:#1e120a69;filter:blur(4px);pointer-events:none}
 #guideActor.gpu-character .guide-sprite,#guideActor.gpu-character .guide-shadow{opacity:0}
 .guide-name{position:absolute;top:-7%;left:50%;transform:translate(-50%,-50%);display:block;padding:6px 9px 5px;background:#1e3328f0;color:#ffedd1;border:1px solid #d6b078c7;border-radius:5px;white-space:nowrap;font-size:12px;text-shadow:0 1px 2px #000;box-shadow:0 2px 8px #0004;pointer-events:none}
@@ -410,3 +410,14 @@ dialog h3{font:700 1.25rem/1.4 var(--serif);letter-spacing:.03em}
 #filmPause:hover{background:#526348}
 @media(max-width:650px){#filmPause{min-width:30px;font-size:14px}#filmDock #filmShortcut{padding:7px 7px}#filmDock #filmShortcut .shortcut-play{display:none}#filmAudio{min-width:40px}#artifactWing{max-width:43vw}}
 @media(max-width:375px){#artifactNav{display:none}#filmPause{min-width:28px}#filmDock #filmShortcut{padding:6px}}
+
+/* Lightweight panorama is the default; full WebGL is explicitly enabled when requested. */
+#panoGpu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+#space[data-view="still"] #panoGpu:not([hidden]){opacity:1}
+#space[data-view="still"] #pano[hidden]{display:none}
+#liveMode[aria-pressed="true"]{color:#f9ce82}
+.exit-entrance{font-size:13px;white-space:nowrap;color:#efd6a6;text-decoration:none;padding:8px;border:1px solid #c8ad7a66;border-radius:4px}
+.exit-entrance:hover{background:#725b36}
+@media(max-width:1050px){.exit-entrance{padding:6px}header nav{gap:14px}}
+@media(max-width:650px){#liveMode{display:none}.exit-entrance{font-size:0;padding:7px 8px}.exit-entrance::before{content:'←';font-size:15px;line-height:1}.exit-entrance span{display:none}header nav{gap:1px}}
+@media(max-width:650px){body:not(.collection-page) #full{display:none}}

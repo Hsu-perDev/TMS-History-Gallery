@@ -1,11 +1,11 @@
 // Progressive, demand-driven panorama: lightweight first image, sharper texture when
 // available. Hardware uses a single WebGL draw call; software uses a coalescing worker.
 import {projectFrame} from './pano-core.js';
-export function makePanorama(gpu,cpu,onUpgrade,onPaint){
+export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
  let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',upgradeTimer,abortFetch,firstPending,workerInflight=false,queued,serial=0;
  const mobile=matchMedia('(max-width:650px)').matches||navigator.connection?.saveData||Number(navigator.deviceMemory||8)<4;
  const saveData=navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType);
- const urls=(i,tier)=>'objects/'+(tier==='preview'?'pano-preview-':tier==='hd'?'pano-hd-':'pano-')+i+'.webp?v=gallery4';
+ const urls=options.urls||((i,tier)=>'objects/'+(tier==='preview'?'pano-preview-':tier==='hd'?'pano-hd-':'pano-')+i+'.webp?v=gallery4');
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  function useWorker(){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
@@ -18,7 +18,7 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint){
      workerInflight=false;
      if(v.type==='frame'){if(v.token===seq&&validNow()){
        const im=v.bitmap;if(cpu.width!==im.width||cpu.height!==im.height){cpu.width=im.width;cpu.height=im.height}
-       ctx.drawImage(im,0,0);onPaint?.(quality);im.close()
+       ctx.drawImage(im,0,0);onPaint?.(v.tier||quality);im.close()
       }else v.bitmap.close()}
      if(queued){const next=queued;queued=null;sendDraw(next)}return
     }
@@ -74,10 +74,10 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint){
   if(id!==seq||!valid())return false;
   if(!saveData)upgradeTimer=setTimeout(async()=>{
    if(id!==seq||!valid())return;
-   let tier=!mobile&&(active!=='gpu'||maxTexture>=6144)?'hd':'standard';
+   let tier=options.upgradeTier||(!mobile&&(active!=='gpu'||maxTexture>=6144)?'hd':'standard');
    if(quality===tier)return;
    try{await requestTier(i,tier,id)}catch{if(tier==='hd'&&id===seq)requestTier(i,'standard',id).catch(()=>{})}
-  },220);
+  },options.upgradeDelay??220);
   return true
  }
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}

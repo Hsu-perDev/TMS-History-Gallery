@@ -1,7 +1,7 @@
-import {setupGuide} from './guide.js?v=guide4'
+import {setupGuide} from './guide.js?v=welcome5'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=guide4';
+import {makePanorama} from './collection-panorama.js?v=welcome5';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;

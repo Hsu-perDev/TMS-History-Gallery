@@ -1,9 +1,9 @@
-import {setupGuide} from './guide.js?v=guide4'
+import {setupGuide} from './guide.js?v=welcome5'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
-import {createPano} from './panorama.js?v=film-1'
+import {makePanorama} from './collection-panorama.js?v=welcome5'
 import {setupPanels} from './panels.js?v=film-1'
-import {setupCinema} from './cinema.js?v=guide4'
+import {setupCinema} from './cinema.js?v=welcome5'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -23,7 +23,12 @@ const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetch
 const {hits,stations}=data
 let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
 const state={x:0,y:2,z:6,yaw:0,pitch:0,fov:1,zoom:1}
-const pano=createPano($('#pano'))
+const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still')draw(false)},quality=>{
+ if(mode!=='still'||area.classList.contains('waiting'))return;
+ const first=area.dataset.view!=='still';
+ area.dataset.view='still';area.dataset.quality=quality;area.dataset.painted='true';
+ if(first)projectPins();
+},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':'view')+i+'.webp?v=welcome5',upgradeTier:'standard',upgradeDelay:850})
 const seen=new Set()
 try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
 const say=text=>{
@@ -62,7 +67,7 @@ for(const hit of hits){
 const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(){
- const ready=(mode==='live'||mode==='still')&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
+ const ready=(mode==='live'||mode==='still'&&area.dataset.view==='still')&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
  if(!ready&&current===0)cinema.preview(w,h);else cinema.render(state,w,h,ready,current,mode);
  guide.view(state,w,h,ready,mode);
  const portal=$('#collectionPortal');
@@ -202,24 +207,40 @@ async function go(i,initial=false){
  try{
    await pano.load(here,()=>seq===loadSeq&&mode!=='live')
    if(mode==='live'||seq!==loadSeq)return
-   area.classList.remove('waiting');mode='still';draw();area.dataset.view=mode
+   area.classList.remove('waiting');mode='still';draw()
  }catch{
    if(mode!=='live'&&seq===loadSeq){mode='still';area.classList.add('load-failed');area.removeAttribute('data-view');say('全景載入失敗，請重新選擇展區或查看館藏圖錄')}
  }finally{if(seq===loadSeq){area.classList.remove('waiting');projectPins()}}
 }
+let liveLoading=false;
+const liveButton=$('#liveMode');
+function syncLiveButton(){
+ liveButton.disabled=liveLoading;liveButton.setAttribute('aria-pressed',String(mode==='live'));
+ liveButton.title=liveButton.ariaLabel=liveLoading?'即時 3D 載入中':mode==='live'?'返回流暢全景':'啟用即時 3D 自由走動';
+ liveButton.querySelector('span').textContent=liveLoading?'載入中…':mode==='live'?'流暢全景':'自由走動';
+}
+async function switchLive(){
+ if(liveLoading)return;
+ if(mode==='live'){mode='loading';area.removeAttribute('data-view');syncLiveButton();go(current,true);return}
+ liveLoading=true;syncLiveButton();say('載入自由走動模式，仍可先參觀全景');
+ try{
+   if(!renderer){
+     const {realScene}=await import('./renderer.js?v=welcome5');
+     renderer=await realScene(canvas,data,$('#historyFilm'))
+   }
+   cancelTravel();loadSeq++;mode='live';area.classList.remove('waiting','load-failed');area.dataset.view='live';draw();
+ }catch(e){say('此裝置不支援即時 3D，已保留流暢全景模式');if(mode!=='still')go(current,true)}
+ finally{liveLoading=false;syncLiveButton()}
+}
+liveButton.onclick=switchLive;
 async function init(){
  const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
- Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins()
- let fallback=setTimeout(()=>{if(mode==='loading')go(current,true)},2200)
- try{
-   const {realScene}=await import('./renderer.js?v=guide4')
-   renderer=await realScene(canvas,data,$('#historyFilm'))
-   clearTimeout(fallback);mode='live';area.classList.remove('waiting','load-failed');draw();if(mode==='live')area.dataset.view=mode
- }catch(e){
-   clearTimeout(fallback);if(mode!=='still'){mode='still';await go(current,true)}
- }
+ Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins();
+ // The instant entry image and video wall are visible while a lightweight view is decoded.
+ // Only fetch and compile the full WebGL scene if the visitor explicitly enables free walk.
+ await go(current,true);syncLiveButton();
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();mode='loading';area.removeAttribute('data-view');go(current,true)})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true)})
 $('#home').onclick=()=>go(0)
 $('#reset').onclick=()=>go(current)
 $('#in').onclick=()=>zoom(state.zoom*1.22)
@@ -360,5 +381,5 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
 init()
-setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';area.removeAttribute('data-view');go(current,true)}}},84)
+setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';area.removeAttribute('data-view');go(current,true)}}},42)
 
