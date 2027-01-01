@@ -1,6 +1,6 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage} from './walk.js?v=arcade16'
-import {setupGuide} from './guide.js?v=arcade16'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=arcade17'
+import {setupGuide} from './guide.js?v=arcade17'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
 import {makePanorama} from './collection-panorama.js?v=arcade16';
@@ -27,8 +27,9 @@ let preparing=true,live=null,walking=false,liveCanvas=document.createElement('ca
 liveCanvas.id='walkScene';liveCanvas.hidden=true;room.prepend(liveCanvas)
 function stride(x,z){
  if(assist&&anchorLoading)return;
- if(free(x,state.z))state.x=x
- if(free(state.x,z))state.z=z
+ if(free(x,z)){state.x=x;state.z=z}
+ else if(free(x,state.z))state.x=x
+ else if(free(state.x,z))state.z=z
  if(nav.check())return
  if(assist){if(anchorLoading||!ready)return;let best=current,distance=Math.hypot(nodes[current].x-state.x,nodes[current].z-state.z);nodes.forEach((n,i)=>{const d=Math.hypot(n.x-state.x,n.z-state.z);if(d+.7<distance){best=i;distance=d}});if(link.anchor(state,best)!==anchor)go(best,false,true);return}
  if(nav.moving)return
@@ -38,7 +39,7 @@ function stride(x,z){
  if(current!==best){desired=current=best;updateHeading(current)}
 }
 const nav=navigation({state,link,legal:free,step:stride,draw,
- waiting:()=>(anchorLoading||assist&&!ready)&&!room.classList.contains('load-failed'),
+ waiting:()=>assist&&(anchorLoading||!ready)&&!room.classList.contains('load-failed'),
  ready:()=>ready,start:()=>{touched();clearTimeout(finish)}})
 const setControls=controls(state,()=>walking&&ready||assist&&(ready||anchorLoading),stride,draw,()=>{nav.stop();touched();clearTimeout(finish)},id=>pointers.delete(id))
 function fallback(){
@@ -53,7 +54,7 @@ async function bootWalk(){
   })
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
   if(!ready){current=desired;if(!arrival||desired)resetState(current)}
-  preparing=false;assist=false;room.dataset.assist='false';textureReady=false;walking=ready=true;liveCanvas.hidden=false;loading.hidden=true
+  preparing=false;anchorLoading=false;assist=false;room.dataset.assist='false';textureReady=false;walking=ready=true;liveCanvas.hidden=false;loading.hidden=true
   room.classList.remove('waiting','load-failed');room.dataset.sharp='false';room.dataset.view='walk';room.dataset.quality='3d';room.dataset.painted='true'
   setControls(true);draw()
  }catch(e){console.warn('Collection 3D unavailable:',e);fallback()}
@@ -136,7 +137,7 @@ function resetState(i){
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
 function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
 async function go(i,initial=false,preserve=false){
- const next=mod(i,nodes.length);desired=next;anchorLoading=true;stopPrefetch();const seq=++loadSeq;
+ const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
  if(!preserve)nav.stop()
  if(!initial)touched();
  updateHeading(next);if(preparing){current=next;resetState(next);return}if(walking){
@@ -144,7 +145,9 @@ async function go(i,initial=false,preserve=false){
   if(!initial&&!document.querySelector('dialog[open]'))nav.walkTo(stationPose(next))
   else{resetState(next);draw()}
   return
- }ready=false;textureReady=false;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
+ }
+ // Only panorama requests can pause navigation. Initial 3D visits skip this branch.
+ anchorLoading=true;ready=false;textureReady=false;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
  viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
@@ -173,12 +176,7 @@ function pick(x,y){const state=paintedState||getState();
  }
  return best;
 }
-function ground(x,y){if(!ready)return null;const state=paintedState||getState();
- const d=direction(x,y);if(d.y>-.12)return null;
- const t=-state.y/d.y,xx=state.x+d.x*t,zz=state.z+d.z*t;
- return free(xx,zz)?{x:xx,z:zz}:null
-
-}
+function ground(x,y){return ready?nav.floor(direction(x,y)):null}
 let pointers=new Map(),dragged=false,startX=0,startY=0,lastX=0,lastY=0,pinch=1,initialZoom=1;
 const span=()=>{const [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
 room.addEventListener('pointerdown',e=>{
@@ -189,7 +187,7 @@ room.addEventListener('pointerdown',e=>{
 });
 room.addEventListener('pointermove',e=>{
  if(!pointers.has(e.pointerId)){
-  if(!ready||e.pointerType!=='mouse'||e.target.closest('button')){$('#ground').hidden=true;return}
+  if(!ready||nav.moving||e.pointerType!=='mouse'||e.target.closest('button,a')){$('#ground').hidden=true;return}
   const hover=pick(e.clientX,e.clientY),g=hover<0?ground(e.clientX,e.clientY):null;room.style.cursor=hover>=0?'pointer':g!==null?'crosshair':'grab';
   const el=$('#ground');el.hidden=g===null;if(g!==null){el.style.top=e.clientY+'px';el.style.left=e.clientX+'px'}return;
  }
@@ -205,7 +203,7 @@ function endPointer(e){
  room.classList.remove('dragging');room.style.cursor='grab';
  if(dragged||!ready||e.type!=='pointerup')return;
  const i=pick(e.clientX,e.clientY);if(i>=0){openObject(i);return}
- const g=ground(e.clientX,e.clientY);if(g!==null)nav.walkTo(g);
+ const g=ground(e.clientX,e.clientY);if(g)nav.tap(g,e.clientX,e.clientY);
 }
 room.addEventListener('pointerup',endPointer);room.addEventListener('pointercancel',endPointer);room.addEventListener('lostpointercapture',endPointer);
 room.addEventListener('pointerleave',()=>$('#ground').hidden=true);
@@ -353,7 +351,7 @@ stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setModelZoo
 stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setModelZoom(zoom*1.2);else if(k==='-')setModelZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
 
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
-if(arrival&&initial<0)Object.assign(state,arrival)
+if(arrival&&initial<0)Object.assign(state,arrival,{pitch:-.19})
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=arcade16'
+import {setupExplore,record} from './explore.js?v=arcade17'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

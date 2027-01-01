@@ -81,7 +81,7 @@ export function passage(collection){
   },
   target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
   crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
-  url:dest+'.html?v=arcade16&from='+(collection?'collection':'hall'),
+  url:dest+'.html?v=arcade17&from='+(collection?'collection':'hall'),
   arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
  }
 }
@@ -93,6 +93,23 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  const area=document.querySelector('#space')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const portal=document.querySelector('.space-portal')
+ // In depth mode the painted panorama may be offset from the actual visitor.
+ // Cast from the visitor position in both rooms, using the displayed view ray.
+ function floor(ray){
+  if(ray.y>=-.08)return null
+  const distance=-s.y/ray.y,x=s.x+distance*ray.x,z=s.z+distance*ray.z
+  return legal(x,z)?{x,z}:null
+ }
+ function tap(point,x,y){
+  // Refresh the nearby exhibit once the visitor has stopped walking.
+  walkTo(point,()=>step(s.x,s.z))
+  if(!moving||reduced)return
+  const ring=document.createElement('i')
+  ring.className='floor-tap'
+  ring.style.left=x+'px';ring.style.top=y+'px'
+  area.append(ring)
+  ring.addEventListener('animationend',()=>ring.remove(),{once:true})
+ }
  function stop(){token++;moving=false;area.classList.remove('moving')}
  function check(){
   if(leaving)return true
@@ -119,7 +136,13 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
   // Approach the centre of the bay before turning into the passage.
   const align=via&&(link.side*s.x<3.26||Math.abs(s.z)>.56)
   const to=align?[link.side*3.2,0]:[target.x,target.z]
-  const path=route([s.x,s.z],to,legal)
+  // A clear sight line needs no rounded grid point at the destination.
+  const dx=to[0]-s.x,dz=to[1]-s.z,n=Math.ceil(Math.hypot(dx,dz)/.012)
+  let direct=true
+  for(let i=1;i<n;i++){
+   if(!legal(s.x+dx*i/n,s.z+dz*i/n)){direct=false;break}
+  }
+  const path=direct?[to]:route([s.x,s.z],to,legal)
   const end=path.at(-1)||[s.x,s.z]
   if(Math.hypot(end[0]-to[0],end[1]-to[1])>.47)return
   if(path.length&&Math.hypot(end[0]-target.x,end[1]-target.z)<.025)path.pop()
@@ -161,7 +184,7 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  }
  portal.href=link.url
  portal.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||!ready())return;e.preventDefault();walkTo(link.target,null,true)}
- return {stop,check,walkTo,get moving(){return moving},get leaving(){return leaving}}
+ return {stop,check,walkTo,floor,tap,get moving(){return moving},get leaving(){return leaving}}
 }
 
 // The two corridor panoramas have known planar surfaces. Project against

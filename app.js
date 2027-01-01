@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=arcade16'
-import {setupGuide} from './guide.js?v=arcade16'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=arcade17'
+import {setupGuide} from './guide.js?v=arcade17'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=atlas11'
 import {makePanorama} from './collection-panorama.js?v=arcade16'
-import {setupPanels} from './panels.js?v=arcade16'
+import {setupPanels} from './panels.js?v=arcade17'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -282,10 +282,7 @@ function direction(x,y){
  return {x:a*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-a*Math.cos(state.yaw)+u*Math.sin(state.yaw)}
 }
 function ground(x,y){
- const d=direction(x,y)
- if(mode!=='live'&&!frameReady||d.y>=-.08)return
- const t=-state.y/d.y,gx=state.x+t*d.x,gz=state.z+t*d.z
- if(legal(gx,gz))return {x:gx,z:gz}
+ return mode==='live'||frameReady?nav.floor(direction(x,y)):null
 }
 let pointers=new Map(),dragged=false,suppress=false,startX=0,startY=0,dragX=0,dragY=0,pinch=1,initialZoom=1
 function span(){let [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
@@ -327,7 +324,7 @@ function end(e){
    const hit=pin?hits.find(h=>h.btn===pin):findHit(x,y)
    if(hit){cinema.leave();touched();ui.detail(keyIndex(hit.key));return}
    const pos=ground(x,y)
-   if(pos){touched();nav.walkTo(pos);return}
+   if(pos){nav.tap(pos,x,y);return}
    if(mode==='still'&&!assist&&frameReady&&direction(x,y).y<-.12){
      const d=direction(x,y),t=-state.y/d.y
      let options=stations.map(([xx,yy,zz],i)=>({i,d:Math.hypot(xx-state.x-t*d.x,zz-state.z-t*d.z)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d)
@@ -385,5 +382,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=arcade16'
+import {setupExplore,record} from './explore.js?v=arcade17'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})
