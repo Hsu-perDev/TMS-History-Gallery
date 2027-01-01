@@ -57,12 +57,19 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  const actors=TEACHERS.map((t,i)=>{
   const el=document.createElement('button');el.className='museum-guide-actor';el.id='guideActor-'+t.id;el.type='button';el.hidden=true;el.setAttribute('aria-label','與'+t.name+'虛擬導覽員對話');
   el.innerHTML='<span class="guide-shadow"></span><span class="guide-sprite"></span><span class="guide-name">'+t.name+'</span>';
-  const sprite=el.querySelector('.guide-sprite');sprite.style.backgroundImage='url('+atlas(t)+')';
+  const sprite=el.querySelector('.guide-sprite');
   area.append(el);
   const b=document.createElement('button');b.className='guide-dock-teacher';b.type='button';b.setAttribute('aria-label','與'+t.name+'對話');b.innerHTML='<span class="guide-dock-avatar"><img src="'+portrait(t)+'" alt=""></span><span><strong>'+t.name+'</strong><small>'+t.focus+'</small></span>';
   dock.append(b);b.onclick=()=>open(i);el.onclick=e=>{e.stopPropagation();open(i)};
-  let textureReady=false;const im=new Image();im.onload=()=>{textureReady=true};im.src=atlas(t);
-  return {t,el,sprite,textureReady:()=>textureReady,history:[],x:0,z:0,yaw:0,row:0,col:0,visible:false,phase:t.start,distance:0,elapsed:0,velocity:0,blend:0,route:null,lastFrame:'',lastTransform:''}
+  let textureReady=false,pending
+  function prepare(){
+   if(!pending){
+    const im=new Image();im.decoding='async';im.src=atlas(t)
+    pending=im.decode().then(()=>{sprite.style.backgroundImage='url('+im.src+')';textureReady=true}).catch(()=>{pending=null})
+   }
+   return pending
+  }
+  return {t,el,sprite,prepare,textureReady:()=>textureReady,history:[],x:0,z:0,yaw:0,row:0,col:0,visible:false,phase:t.start,distance:0,elapsed:0,velocity:0,blend:0,route:null,lastFrame:'',lastTransform:''}
  });
  const dialog=document.createElement('dialog');dialog.id='guideDialog';dialog.setAttribute('aria-labelledby','guideTitle');
  dialog.innerHTML=`<div class="guide-header"><div class="guide-portrait"><img alt=""></div><div><div class="guide-eyebrow">TMS HISTORY GALLERY</div><h2 id="guideTitle"></h2><p class="guide-focus"></p></div><button class="guide-close" aria-label="關閉導覽" type="button">×</button></div><div class="guide-tabs" role="group" aria-label="切換導覽老師"></div><div class="guide-conversation" aria-live="polite"></div><div class="guide-topics" aria-label="常見導覽問題"></div><form class="guide-ask"><input aria-label="向虛擬導覽員提問" placeholder="詢問校史、八角塔、馬偕、文物…" maxlength="180" autocomplete="off"><button type="submit" aria-label="送出問題">送出</button></form><div class="guide-disclaimer">兩位老師皆為教育用途的虛擬角色，並非本人或即時真人對話。內容以<a href="${ROOT}" target="_blank" rel="noopener">原校史館</a>及公開史料為依據。</div>`;
@@ -71,13 +78,16 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  const tabs=TEACHERS.map((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t.name;b.onclick=()=>select(i,true);dialog.querySelector('.guide-tabs').append(b);return b});
  let selected=0,zone=-1,prev=performance.now(),cam=null,depth=null,raf=0,disposed=false,lowerTop=Infinity,otherDialog=false;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- fetch(kind==='hall'?'guide/hall-depth.bin':'guide/collection-depth8.bin',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>depth=new Uint16Array(b)).catch(()=>{});
+
  function setZone(i){
   const continuous=cam?.mode==='live'||cam?.mode==='assist';
   if(continuous)i=100;
   if(i===zone)return;zone=i;
   actors.forEach((m,j)=>{
-   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?(j===0?2.05:2.35):m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
+   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?(j===0?2.05:2.35):m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;let rest=m.distance,k=0;
+   while(k<m.route.lens.length-1&&rest>m.route.lens[k])rest-=m.route.lens[k++]
+   const p=m.route.pts[k],q=m.route.pts[(k+1)%m.route.pts.length],t=rest/Math.max(.001,m.route.lens[k])
+   m.x=p[0]+(q[0]-p[0])*t;m.z=p[1]+(q[1]-p[1])*t;m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;m.col=0;
   })
  }
  function append(role,s){
@@ -94,7 +104,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=atlas11';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=atlas11#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=atlas11#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=focus12';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=focus12#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=focus12#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -163,6 +173,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    m.el.classList.toggle('gpu-character',mode==='live');
    const value='translate3d('+(cx-112*scale).toFixed(2)+'px,'+(feet.y-229*scale).toFixed(2)+'px,0) scale('+scale.toFixed(4)+')';
    if(value!==m.lastTransform){m.el.style.transform=value;m.el.style.setProperty('--inverse-scale',(1/scale).toFixed(3));m.lastTransform=value}
+   if(mode==='live'&&m.el.classList.contains('mesh-missing')&&!m.textureReady())m.prepare();
    const frame=m.col+'/'+m.row;
    if(frame!==m.lastFrame){m.sprite.style.backgroundPosition=(m.col/11*100)+'% '+(m.row/12*100)+'%';m.lastFrame=frame}
    m.el.style.zIndex=feet.d>3?'1':'2';
@@ -218,7 +229,11 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  }
  setZone(current());raf=requestAnimationFrame(walk);
  addEventListener('pagehide',e=>{if(!e.persisted){disposed=true;cancelAnimationFrame(raf)}});
- return {lead(index,target,legal){
+ return {prepare:async()=>{
+  let timer
+  try{await Promise.race([Promise.all(actors.map(m=>m.prepare())),new Promise(done=>{timer=setTimeout(done,5000)})])}
+  finally{clearTimeout(timer)}
+ },setDepth:values=>{depth=values},lead(index,target,legal){
   for(const [i,m] of actors.entries()){
    if(index===i){
     if(!m.lead||m.returning)m.origin=[m.x,m.z]

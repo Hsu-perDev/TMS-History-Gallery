@@ -10,7 +10,7 @@ export async function walkRoom(canvas){
  scene.updateMatrixWorld(true)
  const batches=new Map()
  scene.traverse(m=>{
-  if(!m.isMesh||m.material.transparent||m.geometry.type!=='BoxGeometry'||m.material.map)return
+  if(!m.isMesh||m.material.transparent||m.geometry.type!=='BoxGeometry' )return
   const key=m.material
   if(!batches.has(key))batches.set(key,[])
   batches.get(key).push(m)
@@ -21,6 +21,9 @@ export async function walkRoom(canvas){
   items.forEach((m,i)=>{const {width,height,depth}=m.geometry.parameters;group.setMatrixAt(i,m.matrixWorld.clone().scale(new T.Vector3(width,height,depth)));m.removeFromParent()})
   scene.add(group)
  }
+ scene.updateMatrixWorld(true)
+ const dynamic=new Set(people.map(p=>p.root))
+ for(const child of scene.children)if(!dynamic.has(child))child.traverse(m=>{m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false})
  let failed=false
  engine.debug.onShaderError=()=>{failed=true}
  return Object.assign((s,w,h,fast,actors)=>{

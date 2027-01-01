@@ -1,4 +1,4 @@
-import {projectFrame} from './pano-core.js?v=walk10';
+import {projectFrame} from './pano-core.js?v=focus12';
 let token=0,active=null,loaders=[],out,ctx,frame,depth=null;
 self.onmessage=async e=>{
  const v=e.data;

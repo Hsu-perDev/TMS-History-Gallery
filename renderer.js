@@ -34,11 +34,7 @@ void main(){
    vec2 p=gl_FragCoord.xy/viewport;
    p.y=1.-p.y;
    p.y+=.006*(material.r-.5);
-   vec3 r=texture2D(mirror,p).rgb*.20;
-   for(int i=1;i<=4;i++){
-     vec2 q=vec2(.002*float(i),.005*float(i));
-     r+=(texture2D(mirror,p+q).rgb+texture2D(mirror,p-q).rgb+texture2D(mirror,p+vec2(-q.x,q.y)).rgb+texture2D(mirror,p+vec2(q.x,-q.y)).rgb)*.05;
-   }
+   vec3 r=texture2D(mirror,p,2.0).rgb;
    color+=r*(.082+.25*pow(max(0.,1.+ray.y),3.));
   #elif MODE == 3
    color*=1.19;
@@ -66,9 +62,9 @@ export async function realScene(canvas,model,video){
     }))
     return loaded.get(path)
  }
- let [bin,lmap,trees,tex]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map(m=>texture(m.file)))])
+ const [bin,lmap,trees,tex,posterTex,people]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map(m=>texture(m.file))),loader.loadAsync('media/film-poster.webp'),Promise.all(['jiang','su'].map(loadGuideActor))])
  const data=new Uint16Array(bin)
- const mirror=new T.WebGLRenderTarget(460,300,{minFilter:T.LinearFilter})
+ const mirror=new T.WebGLRenderTarget(460,300,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
  const viewport=new T.Vector2()
  let ground
  for(let a=0,b=0;a<data.length;a=b){
@@ -99,7 +95,7 @@ export async function realScene(canvas,model,video){
    vertexShader:'varying vec3 world;void main(){world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:'uniform sampler2D trees; varying vec3 world; void main(){vec3 d=normalize(world-cameraPosition);vec2 st=vec2(.174+atan(d.x,-d.z)/6.283185,.5+asin(d.y)/3.14159);vec3 c=texture2D(trees,st).rgb;gl_FragColor=vec4(c*1.03+vec3(.199,.172,.136),1.);}'
  }))
- outside.renderOrder=-10;room.add(outside)
+ outside.renderOrder=10;room.add(outside)
  const lanterns=new T.Group()
  const glowMat=new T.ShaderMaterial({
   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -114,7 +110,7 @@ export async function realScene(canvas,model,video){
  // A real geometry plane inset inside the brass trim; opaque architecture and the
  // miniature now depth-occlude the video automatically.
  const filmTex=new T.VideoTexture(video);filmTex.colorSpace=T.NoColorSpace;filmTex.minFilter=T.LinearFilter;filmTex.magFilter=T.LinearFilter;filmTex.generateMipmaps=false;
- const posterTex=await loader.loadAsync('media/film-poster.webp');posterTex.colorSpace=T.NoColorSpace;
+ posterTex.colorSpace=T.NoColorSpace;
  const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
  // Genuine animated meshes in free-walk mode; keep the existing sprite fallback
@@ -122,8 +118,12 @@ export async function realScene(canvas,model,video){
  const hemi=new T.HemisphereLight(0xfff3e0,0x998580,2.55);room.add(hemi);
  const key=new T.DirectionalLight(0xffe0b1,2.0);key.position.set(-3,7,4);room.add(key);
  const fill=new T.DirectionalLight(0xe2eaff,.8);fill.position.set(4,3,-3);room.add(fill);
- const people=await Promise.all(['jiang','su'].map(loadGuideActor));
+
  people.forEach(p=>room.add(p.root));
+ // Static architectural meshes and their bounds do not change with the camera.
+ room.updateMatrixWorld(true)
+ const staticRoot=new Set(people.map(p=>p.root))
+ for(const child of room.children)if(!staticRoot.has(child))child.traverse(m=>{m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false})
  let mirrorKey='',videoMap=false,lastMirror=0,lastFast=-Infinity;
  return Object.assign(function draw(state,w,h,fast,avatar){
    if(engine.xr.isPresenting)return

@@ -35,7 +35,7 @@ export function setupCinema({area,notice,isOtherDialogOpen}){
     status=$('wallFilmStatus'),message=$('filmMessage'),audio=$('filmAudio'),pauseButton=$('filmPause');
  const playDisc=play.querySelector('.play-disc'),playLabel=play.querySelector('small');
  let pending=null,busy=false,playing=false,wasVisible=false,userPaused=false,blocked=false,hold=false;
- video.defaultMuted=true;video.muted=true;video.autoplay=true;
+ video.defaultMuted=true;video.muted=true;video.autoplay=false;
  function updateAudio(){audio.setAttribute('aria-pressed',String(!video.muted));audio.querySelector('small').textContent=video.muted?'開啟聲音':'關閉聲音';audio.title=audio.ariaLabel=video.muted?'開啟影片聲音':'關閉影片聲音'}
  audio.onclick=()=>{video.muted=!video.muted;updateAudio();if(video.paused){userPaused=false;hold=false;blocked=false;start()}};video.addEventListener('volumechange',updateAudio);updateAudio();
  const showStatus=(text)=>{status.textContent=text;status.hidden=!text;message.textContent=text;};
@@ -100,16 +100,7 @@ export function setupCinema({area,notice,isOtherDialogOpen}){
     if(p){screen.style.transform='matrix3d('+p.matrix.join(',')+')';screen.classList.toggle('depth-rendered',mode==='live');applyMask(screen,station);wasVisible=true;if(!modal.open)start(true);}
     else{if(wasVisible&&!modal.open)pause();wasVisible=false;}
  }
- function preview(w,h){
-   const s={x:0,y:2.04,z:6.45,yaw:0,pitch:-.057,fov:Math.PI/3};
-   const p=screenProjection(s,1620,974);if(!p)return;
-   const k=Math.max(w/1620,h/974),x=(w-1620*k)/2,y=(h-974*k)/2;
-   const m=p.matrix.slice();
-   // Fit the same static entry still that will be visible until the live scene is ready.
-   for(let i=0;i<16;i+=4){m[i]=k*m[i]+x*m[i+3];m[i+1]=k*m[i+1]+y*m[i+3]}
-   screen.hidden=false;screen.classList.remove('depth-rendered');screen.style.transform='matrix3d('+m.join(',')+')';applyMask(screen,0);wasVisible=true;start(true);
- }
  function leave(){hold=true;if(!modal.open)pause()}
  function allow(){hold=false;blocked=false;if(wasVisible)start(true)}
- return {render,preview,leave,allow,isOpen:()=>modal.open,open,visible:()=>wasVisible,playing:()=>playing};
+ return {render,leave,allow,isOpen:()=>modal.open,open,visible:()=>wasVisible,playing:()=>playing};
 }

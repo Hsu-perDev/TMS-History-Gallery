@@ -1,9 +1,19 @@
-// Progressive, demand-driven panorama: lightweight first image, sharper texture when
-// available. Hardware uses a single WebGL draw call; software uses a coalescing worker.
-import {projectFrame} from './pano-core.js?v=walk10';
-export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
- const budget=1440000;
- let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',upgradeTimer,abortFetch,firstPending,workerInflight=false,queued,serial=0;
+// Create the fallback GL context or worker only if this device needs it.
+import {projectFrame} from './pano-core.js?v=focus12';
+export function makePanorama(...args){
+ let instance
+ return {
+  load(...params){instance??=createPanorama(...args);return instance.load(...params)},
+  draw(...params){instance?.draw(...params)},
+  prefetch(i){instance?.prefetch(i)},
+  mode(){return instance?.mode()||'idle'},
+  quality(){return instance?.quality()}
+ }
+}
+function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
+ const budget=1600000;
+ let lastPose=''
+ let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',abortFetch,firstPending,workerInflight=false,queued,serial=0;
  const mobile=matchMedia('(max-width:650px)').matches, memory=Number(navigator.deviceMemory||4), lowMemory=memory<4;
  let depth=null,depthTex=null,depthLoaded=false;
  const depthPromise=options.depthUrl?fetch(options.depthUrl,{priority:'low'}).then(r=>{if(!r.ok)throw Error('depth');return r.arrayBuffer()}).then(b=>new Uint16Array(b)).catch(()=>null):Promise.resolve(null);
@@ -15,7 +25,7 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=walk10',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=focus12',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
@@ -28,8 +38,8 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
      if(queued){const next=queued;queued=null;sendDraw(next)}return
     }
     if(v.token!==seq||!validNow())return;
-    if(v.type==='loaded'){ready=true;quality=v.tier;firstPending?.resolve(true);firstPending=null;if(v.tier!=='preview')onUpgrade?.();return}
-    if(v.type==='error'){if(firstPending){const p=firstPending;firstPending=null;p.reject(Error(v.message))}else if(v.tier==='ultra'||v.tier==='hd')requestTier(current,v.tier==='ultra'?'hd':'standard',seq).catch(()=>{})}
+    if(v.type==='loaded'){ready=true;quality=v.tier;firstPending?.resolve(true);firstPending=null;return}
+    if(v.type==='error'){if(firstPending){const p=firstPending;firstPending=null;p.reject(Error(v.message))}}
    };
    worker.onerror=()=>{worker?.terminate();worker=null;active='cpu';workerInflight=false;queued=null;if(firstPending){const p=firstPending;firstPending=null;p.reject(Error('Worker unavailable'))}else if(current>=0)load(current,validNow).then(()=>onUpgrade?.()).catch(()=>{})};
   }catch{active='cpu'}
@@ -65,11 +75,11 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
  async function requestTier(i,tier,id){
   const url=new URL(urls(i,tier),location.href).href;
   if(active==='worker'){
-   return new Promise((resolve,reject)=>{if(tier==='preview'||!ready)firstPending={resolve,reject};else resolve(true);worker.postMessage({type:'load',url,tier,token:id})})
+   return new Promise((resolve,reject)=>{firstPending={resolve,reject};worker.postMessage({type:'load',url,tier,token:id})})
   }
   let cancel=new AbortController();abortFetch=cancel;const timeout=setTimeout(()=>cancel.abort(),14000);
   try{
-   const r=await fetch(url,{signal:cancel.signal});if(!r.ok)throw Error('texture unavailable');
+   const r=await fetch(url,{signal:cancel.signal,priority:'high'});if(!r.ok)throw Error('texture unavailable');
    const blob=await r.blob();if(id!==seq||!validNow())return false;
    let im;if(window.createImageBitmap)im=await createImageBitmap(blob);else{let objURL=URL.createObjectURL(blob);try{im=new Image();im.src=objURL;await im.decode()}finally{URL.revokeObjectURL(objURL)}}
    if(id!==seq||!validNow()){im.close?.();return false}
@@ -80,32 +90,35 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
    }else{
     const c=document.createElement('canvas');c.width=sw=im.width;c.height=sh=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);pixels=new Uint32Array(g.getImageData(0,0,sw,sh).data.buffer);c.width=c.height=1
    }
-   im.close?.();ready=true;quality=tier;if(tier!=='preview')onUpgrade?.();return true
+   im.close?.();ready=true;quality=tier;return true
   }finally{clearTimeout(timeout);if(abortFetch===cancel)abortFetch=null}
  }
  async function load(i,valid=()=>true){
-  const id=++seq;current=i;validNow=valid;ready=false;quality='preview';clearTimeout(upgradeTimer);abortFetch?.abort();firstPending?.reject(Error('View changed'));firstPending=null;queued=null;
-  depth=null;depthLoaded=false;
+  const id=++seq;current=i;validNow=valid;ready=false;quality='preview';abortFetch?.abort();firstPending?.reject(Error('View changed'));firstPending=null;queued=null;
+  depth=null;depthLoaded=false;lastPose='';
   if(active==='worker')worker.postMessage({type:'begin',token:id});
   depthPromise.then(all=>{
+   if(all)options.onDepth?.(all);
    if(id!==seq||!validNow()||!all||all.length<(i+1)*384*192)return;
-   depth=all.slice(i*384*192,(i+1)*384*192);depthLoaded=true;
+   lastPose='';depth=all.slice(i*384*192,(i+1)*384*192);depthLoaded=true;
    if(active==='worker')worker?.postMessage({type:'depth',token:id,depth:depth.buffer});
    else if(active==='gpu'){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depthTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,384,192,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,new Uint8Array(depth.buffer));gl.activeTexture(gl.TEXTURE0)}
    if(ready)onUpgrade?.();
   });
-  const first=id>1&&!saveData?'standard':'preview';
-  try{await requestTier(i,first,id)}catch(err){if(id!==seq||!valid())return false;await requestTier(i,first==='preview'?'standard':'preview',id)}
-  if(id!==seq||!valid())return false;
-  if(!saveData)upgradeTimer=setTimeout(async()=>{
-   if(id!==seq||!valid())return;
-   const hdCapable=!lowMemory&&(active==='gpu'?maxTexture>=hdWidth:!mobile||active==='worker');
-   const ultraCapable=ultraWidth>0&&!lowMemory&&(active==='gpu'?maxTexture>=ultraWidth:!mobile&&active==='worker');
-   let tier=options.upgradeTier||(ultraCapable?'ultra':hdCapable?'hd':'standard');
-   if(quality===tier)return;
-   try{await requestTier(i,tier,id)}catch{if(id===seq&&tier!=='standard')try{await requestTier(i,tier==='ultra'?'hd':'standard',id)}catch{if(id===seq)requestTier(i,'standard',id).catch(()=>{})}}
-  },options.upgradeDelay??280);
-  return true
+  const first=preferredTier();
+  // Use the final texture on the first frame. The tiny preview is only
+  // used if all sharper assets fail, including on a data-saving connection.
+  for(const tier of [...new Set([first,...(first==='ultra'?['hd']:[]),'standard','preview'])]){
+   if(id!==seq||!valid())return false
+   try{await requestTier(i,tier,id);return id===seq&&valid()}
+   catch(error){if(tier==='preview')throw error}
+  }
+ }
+ function preferredTier(){
+  if(saveData||lowMemory||active==='cpu')return 'standard'
+  const limit=active==='gpu'?maxTexture:mobile&&memory<=4?6144:8192
+  if(ultraWidth&&limit>=ultraWidth&&memory>=8)return 'ultra'
+  return limit>=hdWidth?'hd':'standard'
  }
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}
  function draw(s,w,h,fast){
@@ -116,6 +129,10 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
    gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.uniform3f(loc.shift,...(s.offset||[0,0,0]));gl.uniform1f(loc.hasDepth,depthLoaded?1:0);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
   }
+  // Do not spend another full frame on the identical last pointer-up pose.
+  const key=[w,h,W,H,s.x,s.y,s.z,s.yaw,s.pitch,s.fov,...(s.offset||[])].join('/')
+  if(lastPose===key)return
+  lastPose=key
   if(active==='worker'){
    const v={type:'draw',token:seq,serial:++serial,W,H,w,h,s:{...s},fast};
    if(workerInflight)queued=v;else sendDraw(v);return
@@ -124,6 +141,6 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(cpu.width!==W||cpu.height!==H){cpu.width=W;cpu.height=H;frame=null}
   frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth);ctx.putImageData(frame,0,0);onPaint?.(quality,{...s},w,h,fast)
  }
- function prefetch(i){if(saveData)return;fetch(urls(i,'standard'),{cache:'force-cache',priority:'low'}).catch(()=>{})}
+ function prefetch(i){if(saveData)return;fetch(urls(i,preferredTier()),{cache:'force-cache',priority:'low'}).catch(()=>{})}
  return {load,draw,prefetch,mode:()=>active,quality:()=>quality};
 }

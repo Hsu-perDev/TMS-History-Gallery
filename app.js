@@ -1,10 +1,11 @@
+import {prepareScene} from './start-view.js?v=focus12'
 import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=atlas11'
+import {setupGuide} from './guide.js?v=focus12'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=atlas11'
-import {makePanorama} from './collection-panorama.js?v=atlas11'
-import {setupPanels} from './panels.js?v=atlas11'
-import {setupCinema} from './cinema.js?v=museum8'
+import {makePanorama} from './collection-panorama.js?v=focus12'
+import {setupPanels} from './panels.js?v=focus12'
+import {setupCinema} from './cinema.js?v=focus12'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -19,7 +20,6 @@ async function fetchJSON(url){
 }
 let earlyTimer;
 const cinema=setupCinema({area,notice:text=>{const el=$('#status');el.textContent=text;el.classList.add('on');clearTimeout(earlyTimer);earlyTimer=setTimeout(()=>el.classList.remove('on'),2200)},isOtherDialogOpen:()=>pop.open})
-cinema.preview(area.clientWidth,area.clientHeight)
 const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetchJSON))
 const {hits,stations}=data
 let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
@@ -32,7 +32,7 @@ const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&texture
  area.dataset.view='still';area.dataset.quality=quality;area.dataset.painted='true';area.dataset.station=String(current);
  area.classList.remove('waiting','load-failed');clearTimeout(loadingTimer);loading.hidden=true;
  projectPins(pose);
-},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum8',hdWidth:7680,upgradeDelay:500,depthUrl:'guide/hall-depth.bin'})
+},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum8',hdWidth:7680,depthUrl:'guide/hall-depth.bin',onDepth:d=>guide.setDepth(d)})
 const seen=new Set()
 try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
 const say=text=>{
@@ -73,7 +73,7 @@ const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(pose=mode==='live'?state:paintedState||state){
  const ready=(mode==='live'||mode==='still'&&frameReady)&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
- if(!ready&&current===0&&!paintedState&&!area.classList.contains('load-failed'))cinema.preview(w,h);else cinema.render(pose,w,h,ready,current,mode);
+ cinema.render(pose,w,h,ready,current,mode);
  guide.view(pose,w,h,ready,mode==='still'&&assist?'assist':mode);
  const portal=$('#collectionPortal');
  const sy0=Math.sin(pose.yaw),cy0=Math.cos(pose.yaw),sp0=Math.sin(pose.pitch),cp0=Math.cos(pose.pitch),f0=h*.5/Math.tan(pose.fov/2);
@@ -219,6 +219,7 @@ async function go(i,initial=false,preserve=false){
  cancelTravel()
  current=((i%6)+6)%6
  updateHeading()
+ if(liveLoading&&mode==='loading'&&!assist){Object.assign(state,resetPosition(current));return}
  let here=current,seq=++loadSeq
  let target=resetPosition(current);anchorLoading=true
  if(mode==='live'&&!initial){anchorLoading=false;smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
@@ -229,7 +230,7 @@ async function go(i,initial=false,preserve=false){
  loading.querySelector('span').textContent='正在載入 '+halls[here].title;loading.querySelector('button').hidden=true;
  loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},220);
  try{
-   const loaded=await pano.load(here,()=>seq===loadSeq&&mode!=='live');
+   const [loaded]=await Promise.all([pano.load(here,()=>seq===loadSeq&&mode!=='live'),guide.prepare()]);
    if(mode==='live'||seq!==loadSeq||!loaded)return;
    mode='still';textureReady=true;anchorLoading=false;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
  }catch{
@@ -246,12 +247,14 @@ function syncLiveButton(){
 }
 async function switchLive(){
  if(liveLoading)return;
- if(mode==='live'){assist=true;mode='loading';area.removeAttribute('data-view');syncLiveButton();go(current,true,true);return}
+ if(mode==='live'){assist=true;mode='loading';syncLiveButton();go(current,true,true);return}
  liveLoading=true;syncLiveButton();
  try{
    if(!renderer){
-     const {realScene}=await import('./renderer.js?v=atlas11');
-     renderer=await realScene(canvas,data,$('#historyFilm'))
+     renderer=await prepareScene(async()=>{
+      const {realScene}=await import('./renderer.js?v=focus12')
+      return realScene(canvas,data,$('#historyFilm'))
+     })
    }
    cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';state.y=1.68;assist=false;anchorLoading=false;frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
  }catch(e){console.warn('Hall 3D unavailable:',e);assist=true;say('已啟用深度全景走動；仍可使用 WASD 或搖桿移動');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true,true);else if(textureReady)draw(false)}
@@ -261,8 +264,8 @@ liveButton.onclick=switchLive;
 async function init(){
  const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
  Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins();
- // The instant entry image and video wall are visible while a lightweight view is decoded.
- go(current,true);await switchLive();
+ $('#entryCurtain span').textContent='正在準備'+halls[current].title
+ await switchLive()
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)})
 loading.querySelector('button').onclick=()=>go(current,true);
@@ -410,15 +413,15 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
 const setPad=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameReady||anchorLoading))&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
- move(x,z);state.y+=(1.68-state.y)*.035
+ move(x,z)
 },draw,()=>{cancelTravel();touched();clearTimeout(finish)})
 init()
 let idleLast=0;
  function animate(t){
-  if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
+  if(mode==='live'&&renderer&&!renderer.engine.xr.isPresenting&&!document.hidden&&!active&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=atlas11'
+import {setupExplore,record} from './explore.js?v=focus12'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})
