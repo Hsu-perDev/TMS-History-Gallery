@@ -76,7 +76,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(continuous)i=100;
   if(i===zone)return;zone=i;
   actors.forEach((m,j)=>{
-   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?0:m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
+   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?(j===0?2.05:2.35):m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
   })
  }
  function append(role,s){
@@ -150,7 +150,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const dx=m.x-s.x,dz=m.z-s.z,fd=sy*dx-cy*dz;
    function p(y){const dy=y-s.y,d=fd*cp+dy*sp;return {d,x:w*.5+f*(cy*dx+sy*dz)/d,y:h*.5-f*(dy*cp-fd*sp)/d}}
    const feet=p(0),head=p(1.40),scale=(feet.y-head.y)/207,cx=(feet.x+head.x)*.5;
-   const visible=(mode==='live'||m.textureReady())&&feet.d>.55&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.82/207&&cx>w*.04&&cx<w*.96&&head.y>65&&head.y<lowerTop-65&&feet.y>110&&ahead(m,.7)&&ahead(m,1.4);
+   const visible=(mode==='live'||m.textureReady())&&feet.d>.55&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.64/207&&cx>w*.04&&cx<w*.96&&head.y>65&&head.y<lowerTop-65&&feet.y>110&&ahead(m,.7)&&ahead(m,1.4);
    m.visible=visible;m.el.hidden=!visible;if(!visible)continue;
    m.el.classList.toggle('gpu-character',mode==='live');
    const value='translate3d('+(cx-112*scale).toFixed(2)+'px,'+(feet.y-229*scale).toFixed(2)+'px,0) scale('+scale.toFixed(4)+')';
@@ -158,7 +158,8 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const frame=m.col+'/'+m.row;
    if(frame!==m.lastFrame){m.sprite.style.backgroundPosition=(m.col/11*100)+'% '+(m.row/12*100)+'%';m.lastFrame=frame}
    m.el.style.zIndex=feet.d>3?'1':'2';
-   const near=Math.hypot(dx,dz)<2.5;const name=m.el.querySelector('.guide-name');const label=m.t.name+(near?' · F 對話':'');if(name.textContent!==label)name.textContent=label;
+   const clip=Math.max(0,248-229+(feet.y-lowerTop+5)/scale);m.el.style.clipPath=clip>19?'inset(0 0 '+Math.min(248,clip).toFixed(1)+'px 0)':'';
+   const near=Math.hypot(dx,dz)<2.5;const name=m.el.querySelector('.guide-name');const label=m.t.name+(near?(matchMedia('(pointer:coarse)').matches?' · 點擊對話':' · F 對話'):'');if(name.textContent!==label)name.textContent=label;
   }
  }
  let lastDialogCheck=0;

@@ -1,5 +1,5 @@
-import {controls} from './walk.js?v=walk10'
-import {setupGuide} from './guide.js?v=walk10'
+import {controls} from './walk.js?v=walk102'
+import {setupGuide} from './guide.js?v=walk102'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
 import {makePanorama} from './collection-panorama.js?v=walk10';
@@ -119,7 +119,7 @@ function projectPins(pose=paintedState||state){
  }
 }
 function assistPose(){const n=nodes[current],ax=n.x,ay=1.68,az=n.z,dx=state.x-ax,dy=state.y-ay,dz=state.z-az,k=Math.min(1,2.6/Math.max(.01,Math.hypot(dx,dy,dz)));return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az]}}
-function draw(fast=false){if(!width||!height)return;updateFov();if(walking){
+function draw(fast=false){if(!width||!height)return;room.dataset.camera=[state.x,state.y,state.z].map(v=>v.toFixed(3)).join(',');updateFov();if(walking){
  lastDraw=performance.now();liveFast=fast;paintedState={...state};room.dataset.station=String(current)
  guide.view(state,width,height,true,'live');projectPins(state)
  try{live(state,width,height,fast,guide.sprite())}catch{fallback()}

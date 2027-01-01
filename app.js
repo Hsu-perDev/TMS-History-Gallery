@@ -1,5 +1,5 @@
-import {controls} from './walk.js?v=walk10'
-import {setupGuide} from './guide.js?v=walk10'
+import {controls} from './walk.js?v=walk102'
+import {setupGuide} from './guide.js?v=walk102'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
 import {makePanorama} from './collection-panorama.js?v=walk10'
@@ -122,6 +122,7 @@ function updateFov(){
 }
 function draw(fast=false){
  if(!(w>0&&h>0))return;
+ area.dataset.camera=[state.x,state.y,state.z].map(v=>v.toFixed(3)).join(',');
  updateFov();
  if(mode==='live'){
    lastDraw=performance.now();try{projectPins(state);renderer(state,w,h,fast,guide.sprite())}

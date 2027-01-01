@@ -10,12 +10,12 @@ export function controls(s,enabled,move,draw,start){
   frame=0
   if(!enabled()||document.querySelector('dialog[open]'))clear()
   if(!keys.size&&id===null){draw(false);return}
-  const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t
+  const dt=Math.min(.12,Math.max(0,(t-last)/1000));last=t
   const held=(a,b)=>Number(keys.has(a)||keys.has(b))
   s.yaw+=(held('e')-held('q'))*dt*1.6
   const f=held('w','arrowup')-held('s','arrowdown')-y,r=held('d','arrowright')-held('a','arrowleft')+x
   const step=1.85*dt/Math.max(1,Math.hypot(f,r)),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw)
-  move(s.x+step*(cos*r+sin*f),s.z+step*(sin*r-cos*f))
+  const count=Math.max(1,Math.ceil(dt/.04));for(let i=0;i<count;i++)move(s.x+step*(cos*r+sin*f)/count,s.z+step*(sin*r-cos*f)/count)
   draw(true);frame=requestAnimationFrame(tick)
  }
  function run(){if(!frame){start();last=performance.now();frame=requestAnimationFrame(tick)}}
