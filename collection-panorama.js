@@ -1,5 +1,5 @@
 // Create the fallback GL context or worker only if this device needs it.
-import {projectFrame} from './pano-core.js?v=focus12';
+import {projectFrame} from './pano-core.js?v=arcade16';
 export function makePanorama(...args){
  let instance
  return {
@@ -25,7 +25,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=focus12',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=arcade16',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
@@ -49,11 +49,18 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(!gl)throw Error('no WebGL');maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(maxTexture<2048)throw Error('texture size');
   program=gl.createProgram();
   const vert=shader(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
-  const frag=shader(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D photo;uniform vec2 res;uniform vec3 cam;uniform vec3 shift;uniform sampler2D depthMap;uniform float hasDepth;
+  const frag=shader(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D photo;uniform vec2 res;uniform vec3 cam;uniform vec3 shift;uniform vec2 bounds;uniform sampler2D depthMap;uniform float hasDepth;
     void main(){float f=2.*tan(cam.z*.5)/res.y;vec2 uv=(gl_FragCoord.xy-res*.5)*f;float sy=sin(cam.x),cy=cos(cam.x),sp=sin(cam.y),cp=cos(cam.y);
     float forwardZ=cp-uv.y*sp,dy=sp+uv.y*cp,dx=forwardZ*sy+uv.x*cy,dz=forwardZ*cy-uv.x*sy;
     float u=fract(.5+atan(dx,dz)/6.28318530718);float v=clamp(.5-atan(dy,length(vec2(forwardZ,uv.x)))/3.14159265359,.0005,.9995);
-    if(hasDepth>.5 && length(shift)>.01){
+    if(bounds.x>0. && length(shift)>.01){
+      vec3 ray=vec3(dx,dy,-dz);
+      vec3 span=vec3(bounds.x,dy>0.?1.2:1.68,bounds.y);
+      vec3 dist=(span-sign(ray)*shift)/max(abs(ray),vec3(.000001));
+      vec3 p=shift+ray*min(dist.x,min(dist.y,dist.z));
+      u=fract(.5+atan(p.x,-p.z)/6.28318530718);
+      v=clamp(.5-atan(p.y,length(p.xz))/3.14159265359,.0005,.9995);
+    }else if(hasDepth>.5 && length(shift)>.01){
       vec4 sampleDepth=texture2D(depthMap,vec2(u,v));float r=(sampleDepth.r*255.+sampleDepth.a*65280.)/1024.;
       vec3 ray=normalize(vec3(dx,dy,-dz));float dotp=dot(shift,ray),disc=r*r-dot(shift,shift)+dotp*dotp;
       if(r>.25&&r<60.&&disc>.025){float t=sqrt(disc)-dotp;if(t>.08){vec3 p=shift+ray*t;u=fract(.5+atan(p.x,-p.z)/6.28318530718);v=clamp(.5-atan(p.y,length(p.xz))/3.14159265359,.0005,.9995);}}
@@ -64,11 +71,11 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
   tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);loc={res:gl.getUniformLocation(program,'res'),cam:gl.getUniformLocation(program,'cam'),shift:gl.getUniformLocation(program,'shift'),hasDepth:gl.getUniformLocation(program,'hasDepth')};
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);loc={bounds:gl.getUniformLocation(program,'bounds'),res:gl.getUniformLocation(program,'res'),cam:gl.getUniformLocation(program,'cam'),shift:gl.getUniformLocation(program,'shift'),hasDepth:gl.getUniformLocation(program,'hasDepth')};
   gl.uniform1i(gl.getUniformLocation(program,'photo'),0);gl.uniform1i(gl.getUniformLocation(program,'depthMap'),1);
   depthTex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depthTex);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,1,1,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,new Uint8Array([0,0]));
-  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.activeTexture(gl.TEXTURE0);gpu.hidden=false;cpu.hidden=true
  }catch{useWorker()}
  gpu.addEventListener('webglcontextlost',e=>{e.preventDefault();useWorker();if(current>=0)load(current,validNow).then(()=>onUpgrade?.()).catch(()=>{})});
@@ -127,7 +134,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(active==='gpu'){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
-   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.uniform3f(loc.shift,...(s.offset||[0,0,0]));gl.uniform1f(loc.hasDepth,depthLoaded?1:0);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
+   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.uniform2f(loc.bounds,...(s.bounds||[0,0]));gl.uniform3f(loc.shift,...(s.offset||[0,0,0]));gl.uniform1f(loc.hasDepth,depthLoaded?1:0);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
   }
   // Do not spend another full frame on the identical last pointer-up pose.
   const key=[w,h,W,H,s.x,s.y,s.z,s.yaw,s.pitch,s.fov,...(s.offset||[])].join('/')

@@ -42,7 +42,7 @@ export function route(from,to,legal){
  for(let i=0;i<path.length;){
   let j=path.length-1
   for(;j>i;j--){
-   const dx=path[j][0]-origin[0],dz=path[j][1]-origin[1],n=Math.ceil(Math.hypot(dx,dz)/.08)
+   const dx=path[j][0]-origin[0],dz=path[j][1]-origin[1],n=Math.ceil(Math.hypot(dx,dz)/.012)
    let ok=true
    for(let k=1;k<=n;k++)if(!legal(origin[0]+k*dx/n,origin[1]+k*dz/n)){ok=false;break}
    if(ok)break

@@ -1,9 +1,9 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,passage} from './walk.js?v=arcade15'
-import {setupGuide} from './guide.js?v=arcade15'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=arcade16'
+import {setupGuide} from './guide.js?v=arcade16'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=arcade15';
+import {makePanorama} from './collection-panorama.js?v=arcade16';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -109,7 +109,7 @@ function projectPins(pose=paintedState||state){
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function assistPose(){const n=nodes[current],[ax,ay,az]=link.anchors[anchor-link.base]||[n.x,1.68,n.z],dx=state.x-ax,dy=state.y-ay,dz=state.z-az,k=Math.min(1,(anchor>=link.base?.76:2.6)/Math.max(.01,Math.hypot(dx,dy,dz)));return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az],anchor}}
+function assistPose(){const n=nodes[current];return assistedPose(state,link,anchor,[n.x,1.68,n.z])}
 function draw(fast=false){if(!width||!height)return;room.dataset.camera=[state.x,state.y,state.z].map(v=>v.toFixed(3)).join(',');updateFov();if(walking){
  lastDraw=performance.now();liveFast=fast;paintedState={...state};room.dataset.station=String(current)
  guide.view(state,width,height,true,'live');projectPins(state)
@@ -355,5 +355,5 @@ stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['Arrow
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
 if(arrival&&initial<0)Object.assign(state,arrival)
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=arcade15'
+import {setupExplore,record} from './explore.js?v=arcade16'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

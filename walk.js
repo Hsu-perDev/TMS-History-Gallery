@@ -1,4 +1,4 @@
-import {route} from './journey.js?v=atlas11'
+import {route} from './journey.js?v=arcade16'
 
 // Shared by both galleries. The left third accepts an unmarked touch drag.
 // A tap still reaches the exhibit or floor, and the rest of the glass pans.
@@ -81,7 +81,7 @@ export function passage(collection){
   },
   target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
   crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
-  url:dest+'.html?v=arcade15&from='+(collection?'collection':'hall'),
+  url:dest+'.html?v=arcade16&from='+(collection?'collection':'hall'),
   arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
  }
 }
@@ -116,14 +116,18 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  function walkTo(target,arrive,via=false){
   if(leaving||!ready()||!legal(target.x,target.z))return
   stop();start()
-  const path=route([s.x,s.z],[target.x,target.z],legal)
+  // Approach the centre of the bay before turning into the passage.
+  const align=via&&(link.side*s.x<3.26||Math.abs(s.z)>.56)
+  const to=align?[link.side*3.2,0]:[target.x,target.z]
+  const path=route([s.x,s.z],to,legal)
   const end=path.at(-1)||[s.x,s.z]
-  if(Math.hypot(end[0]-target.x,end[1]-target.z)>.47)return
+  if(Math.hypot(end[0]-to[0],end[1]-to[1])>.47)return
   if(path.length&&Math.hypot(end[0]-target.x,end[1]-target.z)<.025)path.pop()
   path.push([target.x,target.z])
   const old={...s},id=token
   let total=0,x=s.x,z=s.z
   for(const p of path){total+=Math.hypot(p[0]-x,p[1]-z);[x,z]=p}
+  const corner=align?total-Math.abs(target.x-link.side*3.2):0
   const turn=Math.atan2(Math.sin((target.yaw??s.yaw)-s.yaw),Math.cos((target.yaw??s.yaw)-s.yaw))
   let last=performance.now(),distance=0,elapsed=0
   moving=true;area.classList.add('moving')
@@ -144,7 +148,8 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
     if(Math.hypot(s.x-ox,s.z-oz)<.00001){stop();draw(false);return}
     budget-=stride;distance+=stride
    }
-   const k=reduced?1:Math.min(1,Math.max(distance/Math.max(.01,total),elapsed/(via?1.15:1.6)))
+   const k=reduced?1:via?Math.max(0,Math.min(1,(distance-corner+1.12)/1.66)):
+    Math.min(1,Math.max(distance/Math.max(.01,total),elapsed/1.6))
    const ease=k*k*(3-2*k)
    s.yaw=old.yaw+turn*ease
    for(const key of ['zoom','pitch','y'])s[key]=old[key]+((target[key]??old[key])-old[key])*ease
@@ -157,4 +162,21 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  portal.href=link.url
  portal.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||!ready())return;e.preventDefault();walkTo(link.target,null,true)}
  return {stop,check,walkTo,get moving(){return moving},get leaving(){return leaving}}
+}
+
+// The two corridor panoramas have known planar surfaces. Project against
+// those planes so the woodwork stays straight as the viewpoint moves.
+export function assistedPose(s,link,anchor,station){
+ const [ax,ay,az]=link.anchors[anchor-link.base]||station
+ let dx=s.x-ax,dy=s.y-ay,dz=s.z-az,bounds=null
+ if(anchor>=link.base){
+  const inside=anchor===link.base+1
+  bounds=inside?[4,.86]:[link.door-3.26,2.3]
+  dz=Math.min(.54,Math.max(-.54,dz))
+  dy=0
+ }else{
+  const k=Math.min(1,1.05/Math.max(.01,Math.hypot(dx,dy,dz)))
+  dx*=k;dy*=k;dz*=k
+ }
+ return {...s,x:ax+dx,y:ay+dy,z:az+dz,offset:[dx,dy,dz],reference:[ax,ay,az],anchor,bounds}
 }

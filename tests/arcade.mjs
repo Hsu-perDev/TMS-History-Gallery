@@ -1,3 +1,4 @@
+import {route} from "../journey.js"
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {passage,hallFree,navigation} from '../walk.js'
@@ -60,4 +61,15 @@ for(const link of [hall,collection]){
   }
  }
  console.log(id,'all stations reach passage, including reduced motion, delayed frame and return visits')
+}
+
+// Include diagonal returns from the pennant to both sets of side cabinets.
+for(const [places,legal] of [[stations,hallFree],[nodes,free]]){
+ for(const a of places)for(const b of places){
+  let start=[a.x,a.z]
+  for(const end of [...route(start,[b.x,b.z],legal),[b.x,b.z]]){
+   for(let i=0;i<=100;i++)assert(legal(...start.map((v,j)=>v+(end[j]-v)*i/100)))
+   start=end
+  }
+ }
 }

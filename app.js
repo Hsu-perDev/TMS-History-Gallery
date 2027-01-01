@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,passage,hallFree as legal} from './walk.js?v=arcade15'
-import {setupGuide} from './guide.js?v=arcade15'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=arcade16'
+import {setupGuide} from './guide.js?v=arcade16'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=atlas11'
-import {makePanorama} from './collection-panorama.js?v=arcade15'
-import {setupPanels} from './panels.js?v=arcade15'
+import {makePanorama} from './collection-panorama.js?v=arcade16'
+import {setupPanels} from './panels.js?v=arcade16'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -154,11 +154,7 @@ function resetPosition(i){
  return {x,y:mode==='live'?1.68:y,z,yaw:yaw*rads,pitch,zoom:1}
 }
 function cancelTravel(){nav.stop()}
-function assistPose(){
- const [ax,ay,az]=link.anchors[anchor-link.base]||stations[current],dx=state.x-ax,dy=state.y-ay,dz=state.z-az;
- const k=Math.min(1,(anchor>=link.base?.76:2.6)/Math.max(.01,Math.hypot(dx,dy,dz)));
- return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az],anchor};
-}
+function assistPose(){return assistedPose(state,link,anchor,stations[current])}
 function closestStation(){
  let best=current,distance=Math.hypot(state.x-stations[current][0],state.z-stations[current][2]);
  stations.forEach(([x,,z],i)=>{const d=Math.hypot(state.x-x,state.z-z);if(d+.75<distance){best=i;distance=d}});
@@ -389,5 +385,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=arcade15'
+import {setupExplore,record} from './explore.js?v=arcade16'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

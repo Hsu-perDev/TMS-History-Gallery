@@ -13,18 +13,32 @@ function angle(y,x){
 export function projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth){
  const arr=new Uint32Array(frame.data.buffer),yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))
  const sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=2*Math.tan(s.fov/2)/H,rad=sw/TAU
- const shift=depth&&s.offset&&Math.hypot(...s.offset)>.01
+ const shift=(depth||s.bounds)&&s.offset&&Math.hypot(...s.offset)>.01
  const [ox,oy,oz]=shift?s.offset:[0,0,0],sy=Math.sin(yaw),cy=Math.cos(yaw),o2=ox*ox+oy*oy+oz*oz
+ const box=s.bounds
  const mask=0xff00ff
  let flat=0,dy=0,ff=0,tx=0,ty=0,r=0
  function ray(x){
   const u=(x+.5-W*.5)*f,hor=ff+u*u
+  if(shift&&box){
+   const dx=flat*sy+u*cy,dz=-flat*cy+u*sy
+   const d=Math.min((box[0]-(dx>0?ox:-ox))/Math.max(1e-8,Math.abs(dx)),
+    ((dy>0?1.2:1.68)-(dy>0?oy:-oy))/Math.max(1e-8,Math.abs(dy)),
+    (box[1]-(dz>0?oz:-oz))/Math.max(1e-8,Math.abs(dz)))
+   const X=ox+dx*d,Y=oy+dy*d,Z=oz+dz*d
+   tx=sw*.5+angle(X,-Z)*rad-.5
+   if(tx<0)tx+=sw;else if(tx>=sw)tx-=sw
+   ty=Math.max(0,Math.min(sh-1.01,sh*.5-angle(Y,Math.sqrt(X*X+Z*Z))*rad-.5))
+   return
+  }
   tx=sw*.5+(yaw+angle(u,flat))*rad-.5
   ty=sh*.5-angle(dy,Math.sqrt(hor))*rad-.5
   if(tx<0)tx+=sw;else if(tx>=sw)tx-=sw
   ty=Math.min(sh-1.01,Math.max(0,ty))
   if(!shift)return
-  r=depth[((ty/sh*192)|0)*384+((tx/sw*384)|0)]/1024
+  const sx=Math.max(0,Math.min(382.999,tx/sw*384-.5)),sy0=Math.max(0,Math.min(190.999,ty/sh*192-.5))
+  const a=sx|0,b=sy0|0,i=b*384+a,fx=sx-a,fy=sy0-b
+  r=((depth[i]*(1-fx)+depth[i+1]*fx)*(1-fy)+(depth[i+384]*(1-fx)+depth[i+385]*fx)*fy)/1024
   if(r<=.25||r>=60)return
   const inv=1/Math.sqrt(hor+dy*dy),dx=(flat*sy+u*cy)*inv,dz=(-flat*cy+u*sy)*inv
   const dot=ox*dx+oy*dy*inv+oz*dz,disc=r*r-o2+dot*dot
