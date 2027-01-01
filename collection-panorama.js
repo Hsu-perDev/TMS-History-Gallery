@@ -2,7 +2,7 @@
 // available. Hardware uses a single WebGL draw call; software uses a coalescing worker.
 import {projectFrame} from './pano-core.js?v=walk10';
 export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
- let budget=900000;
+ const budget=1440000;
  let gl,program,tex,loc,active='gpu',maxTexture=0,worker,ctx,image,pixels,sw=0,sh=0,frame,current=-1,seq=0,validNow=()=>true,ready=false,quality='preview',upgradeTimer,abortFetch,firstPending,workerInflight=false,queued,serial=0;
  const mobile=matchMedia('(max-width:650px)').matches, memory=Number(navigator.deviceMemory||4), lowMemory=memory<4;
  let depth=null,depthTex=null,depthLoaded=false;
@@ -22,7 +22,7 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
      workerInflight=false;
      if(v.type==='frame'){if(v.token===seq&&validNow()){
        const im=v.bitmap;if(cpu.width!==im.width||cpu.height!==im.height){cpu.width=im.width;cpu.height=im.height}
-       ctx.drawImage(im,0,0);if(v.fast&&v.ms)budget=Math.max(420000,Math.min(1550000,budget*Math.max(.70,Math.min(1.14,32/v.ms))));
+       ctx.drawImage(im,0,0);
        onPaint?.(v.tier||quality,v.s,v.w,v.h,v.fast);im.close()
       }else v.bitmap.close()}
      if(queued){const next=queued;queued=null;sendDraw(next)}return
@@ -41,10 +41,10 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   const vert=shader(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
   const frag=shader(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D photo;uniform vec2 res;uniform vec3 cam;uniform vec3 shift;uniform sampler2D depthMap;uniform float hasDepth;
     void main(){float f=2.*tan(cam.z*.5)/res.y;vec2 uv=(gl_FragCoord.xy-res*.5)*f;float sy=sin(cam.x),cy=cos(cam.x),sp=sin(cam.y),cp=cos(cam.y);
-    float flat=cp-uv.y*sp,dy=sp+uv.y*cp,dx=flat*sy+uv.x*cy,dz=flat*cy-uv.x*sy;
-    float u=fract(.5+atan(dx,dz)/6.28318530718);float v=clamp(.5-atan(dy,length(vec2(flat,uv.x)))/3.14159265359,.0005,.9995);
+    float forwardZ=cp-uv.y*sp,dy=sp+uv.y*cp,dx=forwardZ*sy+uv.x*cy,dz=forwardZ*cy-uv.x*sy;
+    float u=fract(.5+atan(dx,dz)/6.28318530718);float v=clamp(.5-atan(dy,length(vec2(forwardZ,uv.x)))/3.14159265359,.0005,.9995);
     if(hasDepth>.5 && length(shift)>.01){
-      vec4 packed=texture2D(depthMap,vec2(u,v));float r=(packed.r*255.+packed.a*65280.)/1024.;
+      vec4 sampleDepth=texture2D(depthMap,vec2(u,v));float r=(sampleDepth.r*255.+sampleDepth.a*65280.)/1024.;
       vec3 ray=normalize(vec3(dx,dy,-dz));float dotp=dot(shift,ray),disc=r*r-dot(shift,shift)+dotp*dotp;
       if(r>.25&&r<60.&&disc>.025){float t=sqrt(disc)-dotp;if(t>.08){vec3 p=shift+ray*t;u=fract(.5+atan(p.x,-p.z)/6.28318530718);v=clamp(.5-atan(p.y,length(p.xz))/3.14159265359,.0005,.9995);}}
     }
@@ -94,7 +94,8 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
    else if(active==='gpu'){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depthTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,384,192,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,new Uint8Array(depth.buffer));gl.activeTexture(gl.TEXTURE0)}
    if(ready)onUpgrade?.();
   });
-  try{await requestTier(i,'preview',id)}catch(err){if(id!==seq||!valid())return false;await requestTier(i,'standard',id)}
+  const first=id>1&&!saveData?'standard':'preview';
+  try{await requestTier(i,first,id)}catch(err){if(id!==seq||!valid())return false;await requestTier(i,first==='preview'?'standard':'preview',id)}
   if(id!==seq||!valid())return false;
   if(!saveData)upgradeTimer=setTimeout(async()=>{
    if(id!==seq||!valid())return;
@@ -109,7 +110,7 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}
  function draw(s,w,h,fast){
   if(!ready||!w||!h)return;
-  const scale=active==='gpu'?Math.min(devicePixelRatio||1,fast?1.5:2.5,Math.sqrt((fast?2200000:5000000)/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt((fast?budget:4000000)/(w*h)));
+  const scale=active==='gpu'?Math.min(devicePixelRatio||1,2,Math.sqrt(3800000/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)));
   const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(active==='gpu'){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
@@ -123,6 +124,6 @@ export function makePanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(cpu.width!==W||cpu.height!==H){cpu.width=W;cpu.height=H;frame=null}
   frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth);ctx.putImageData(frame,0,0);onPaint?.(quality,{...s},w,h,fast)
  }
- function prefetch(i){if(saveData)return;fetch(urls(i,'preview'),{cache:'force-cache',priority:'low'}).catch(()=>{})}
+ function prefetch(i){if(saveData)return;fetch(urls(i,'standard'),{cache:'force-cache',priority:'low'}).catch(()=>{})}
  return {load,draw,prefetch,mode:()=>active,quality:()=>quality};
 }

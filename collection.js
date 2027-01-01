@@ -43,3 +43,40 @@ export const works=[
 
 // Photo records added to the searchable archive alongside the new 3D artifacts.
 for(const [id,hall] of [['chair',1],['cup',3],['uniform',5],['patch',4]]){const a=artifacts.find(o=>o.id===id);works.push({key:a.pics[0][0],hall,title:a.name,period:a.date,type:a.cat,story:a.story,pics:a.pics.map(([id,caption])=>({id,caption}))})}
+
+// Only allow text in fields reused by the original gallery templates.
+export const originals=structuredClone(works)
+export function validate(entry){
+ const {key,hall,title,period,type,story,photo,caption,credit,url}=entry
+ const original=originals.find(o=>o.key===key)
+ if(!original&&!/^item-[a-f0-9-]{36}$/.test(key))throw Error('館藏代碼有誤')
+ if(!Number.isInteger(hall)||!halls[hall]||original&&original.hall!==hall)throw Error('請選擇展區')
+ const fields={title,period,type,story,caption,credit,url}
+ for(const [k,v] of Object.entries(fields)){
+  if(typeof v!=='string'||v.length>(k==='story'?2500:k==='url'?600:120)||/[<>"'\x00-\x08]/.test(v))throw Error('文字太長或含有 HTML 特殊符號，請改用中文引號')
+ }
+ if(!title.trim()||!period.trim()||!type.trim()||!story.trim())throw Error('請填寫名稱、年代、類別與導覽文字')
+ if(url&&(!/^https:\/\/[^\s]+$/.test(url)||!URL.canParse(url)))throw Error('來源網址須使用 https')
+ if(!original&&!photo)throw Error('請加入一張封面照片')
+ if(photo&&(!/^upload-[a-f0-9-]{36}$/.test(photo)||!caption.trim()||!credit.trim()))throw Error('請填寫照片說明與授權來源')
+ return {key,hall,...fields,photo:photo||''}
+}
+export function applyRecords(items){
+ for(const item of items){
+  const v=validate(item),o=works.find(w=>w.key===v.key)
+  const pics=v.photo?[{id:v.photo,caption:v.caption,credit:v.credit,url:v.url},...(o?.pics||[])]:o.pics
+  if(o)Object.assign(o,v,{pics})
+  else works.push({...v,pics})
+ }
+}
+export let publication=null
+if(typeof window!=='undefined'){
+ try{
+  const r=await fetch('./published.json',{cache:'no-cache',signal:AbortSignal.timeout(5000)})
+  if(!r.ok)throw Error('讀取發布檔失敗')
+  const manifest=await r.json()
+  if(manifest.version!==1||!manifest.revision)throw Error('版本不符')
+  const items=manifest.items.map(validate)
+  applyRecords(items);publication={...manifest,items}
+ }catch(e){console.warn('暫用原始館藏',e)}
+}

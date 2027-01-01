@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>館藏管理｜淡江中學校史館</title>
+<link rel="stylesheet" href="admin.css?v=atlas11"><link rel="icon" href="tower.svg">
+<header><div><img src="tower.svg" width="36" alt="">淡江中學校史館　<small>館務管理</small></div><a href="./hall.html?v=atlas11">回展館 ↗</a></header>
+<main>
+<section class="top"><div><small>COLLECTIONS　/　01</small><h1>館藏管理</h1></div><nav><button id="stats">參觀統計</button><a target="_blank" rel="noopener" href="https://github.com/Hsu-perDev/TMS-History-Gallery/commits/main/published.json">發布紀錄 ↗</a><button class="primary" id="publish">發布變更</button></nav></section>
+<p id="status" role="status">正在讀取館藏…</p>
+<div class="layout">
+<aside><div class="line"><b id="count">館藏</b><button id="add">＋ 新增</button></div><input id="query" placeholder="搜尋名稱、展區、年代" aria-label="搜尋館藏"><div id="list"></div></aside>
+<form id="editor" hidden>
+<div class="line"><h2 id="heading">編輯館藏</h2><button type="button" id="preview">預覽</button></div>
+<label>館藏名稱<input id="title" required maxlength="120"></label>
+<div class="fields"><label>展區<select id="hall"></select></label><label>年代<input id="period" required maxlength="120"></label><label>類別<input id="type" required maxlength="120"></label></div>
+<label>導覽文字<textarea id="story" rows="5" required maxlength="2500"></textarea></label>
+<section class="photo"><img id="thumb" alt="館藏封面"><div><b>封面影像</b><p>加入有權公開的照片，原館影像會保留。網站會建立最長邊 1920 像素的 WebP 副本。</p><input id="upload" type="file" aria-label="加入照片" accept="image/jpeg,image/png,image/webp"><button type="button" id="remove">移除新封面</button></div></section>
+<div id="credits" hidden><label>照片說明<input id="caption" maxlength="120"></label><label>作者與授權來源<input id="credit" maxlength="120"></label><label>來源連結（選填）<input type="url" id="url" maxlength="600" placeholder="https://"></label></div>
+<div class="line"><button type="button" id="restore"></button><button class="primary">儲存草稿</button></div>
+</form>
+</div>
+</main>
+<dialog id="sheet"><button id="close" aria-label="關閉">×</button><h2 id="sheetTitle"></h2><div id="body"></div></dialog>
+<script type="module" src="admin.js?v=atlas11"></script>
+</html>

@@ -1,8 +1,8 @@
 import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=walk103'
+import {setupGuide} from './guide.js?v=atlas11'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=walk10';
+import {makePanorama} from './collection-panorama.js?v=atlas11';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -46,7 +46,7 @@ function fallback(){
 liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
 async function bootWalk(){
  try{
-  const {walkRoom}=await import('./walk-room.js?v=walk10')
+  const {walkRoom}=await import('./walk-room.js?v=atlas11')
   live=await walkRoom(liveCanvas)
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
   if(!ready){current=desired;resetState(current)}
@@ -98,7 +98,7 @@ function updateHeading(i){
  strip.scrollTo({left:Math.max(0,strip.scrollLeft+e.left-r.left-(r.width-e.width)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 }
 function updateFov(){
- const ratio=width/Math.max(height,1),base=Math.min(1.20,Math.max(Math.tan(P/6),.496/ratio));
+ const ratio=width/Math.max(height,1),base=Math.min(1.20,Math.max(walking?.698:Math.tan(P/6),.54/ratio));
  state.fov=Math.min(1.945,2*Math.atan(base/state.zoom));$('#in').disabled=state.zoom>=2.89;$('#out').disabled=state.zoom<=.71;
 }
 function projectPins(pose=paintedState||state){
@@ -295,7 +295,7 @@ function loadPhoto(k){
 }
 function openObject(i){
  objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();$('#liveTab').disabled=false;
- viewed.add(a.id);hotspots[objIndex].classList.add('read');try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
+ record(a.pics[0][0]);viewed.add(a.id);hotspots[objIndex].classList.add('read');try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
  text('objectCat',a.cat);text('objectTitle',a.name);text('objectDate',a.date);
  text('objectType',a.held?'原館記載館藏 · 參考史照重建':'原館史料 · 歷史形態示意');
  text('objectStory',a.story);text('objectDetail',a.detail);text('objectCount',(objIndex+1)+' / '+N);
@@ -343,3 +343,5 @@ stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setModelZoo
 stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setModelZoom(zoom*1.2);else if(k==='-')setModelZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
 
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true);bootWalk();if(initial>=0)openObject(initial);
+import {setupExplore,record} from './explore.js?v=atlas11'
+setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

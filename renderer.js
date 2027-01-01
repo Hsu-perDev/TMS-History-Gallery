@@ -1,6 +1,6 @@
 // A static mesh with separate UVs for materials and baked indirect lighting.
 import * as T from './vendor/three.module.min.js'
-import {loadGuideActor} from './character-mesh.js?v=walk10'
+import {loadGuideActor} from './character-mesh.js?v=atlas11'
 const vertexShader=`
 attribute vec2 illumination;
 varying vec2 tex, sampleLight;
@@ -119,15 +119,16 @@ export async function realScene(canvas,model,video){
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
  // Genuine animated meshes in free-walk mode; keep the existing sprite fallback
  // for devices that cannot allocate the extra geometry.
- const hemi=new T.HemisphereLight(0xffebce,0x574334,2.2);room.add(hemi);
+ const hemi=new T.HemisphereLight(0xfff3e0,0x998580,2.55);room.add(hemi);
  const key=new T.DirectionalLight(0xffe0b1,2.0);key.position.set(-3,7,4);room.add(key);
  const fill=new T.DirectionalLight(0xe2eaff,.8);fill.position.set(4,3,-3);room.add(fill);
  const people=await Promise.all(['jiang','su'].map(loadGuideActor));
  people.forEach(p=>room.add(p.root));
  let mirrorKey='',videoMap=false,lastMirror=0,lastFast=-Infinity;
- return function draw(state,w,h,fast,avatar){
+ return Object.assign(function draw(state,w,h,fast,avatar){
+   if(engine.xr.isPresenting)return
    const now=performance.now();if(fast)lastFast=now;const moving=now-lastFast<170;
-   let ratio=Math.min(moving?1.4:2.15,devicePixelRatio||1,Math.sqrt((moving?2100000:4700000)/(w*h)))
+   let ratio=Math.min(2,devicePixelRatio||1,Math.sqrt(3800000/(w*h)))
    let rw=Math.round(w*ratio),rh=Math.round(h*ratio)
    if(canvas.width!==rw||canvas.height!==rh){
       engine.setSize(rw,rh,false);viewport.set(rw,rh)
@@ -143,5 +144,5 @@ export async function realScene(canvas,model,video){
    cam.position.set(x,y,z);cam.rotation.set(pitch,-yaw,0,'YXZ')
    engine.setRenderTarget(null);engine.render(room,cam)
    if(failed)throw Error('Shader unsupported')
- }
+ },{engine,scene:room,people})
 }

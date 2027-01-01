@@ -1,9 +1,9 @@
 import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=walk103'
+import {setupGuide} from './guide.js?v=atlas11'
 import {icon} from './icons.js'
-import {works,halls,source} from './collection.js'
-import {makePanorama} from './collection-panorama.js?v=walk10'
-import {setupPanels} from './panels.js?v=walk10'
+import {works,halls,source} from './collection.js?v=atlas11'
+import {makePanorama} from './collection-panorama.js?v=atlas11'
+import {setupPanels} from './panels.js?v=atlas11'
 import {setupCinema} from './cinema.js?v=museum8'
 
 const $=q=>document.querySelector(q)
@@ -40,6 +40,7 @@ const say=text=>{
   clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('on'),2100)
 }
 function read(key){
+  record(key)
   seen.add(key)
   try{localStorage.setItem('tms-seen-1',JSON.stringify([...seen]))}catch{}
   hits.find(h=>h.key===key)?.btn.classList.add('read')
@@ -116,7 +117,7 @@ function projectPins(pose=mode==='live'?state:paintedState||state){
 }
 function updateFov(){
  const ratio=w/h
- const base=Math.min(1.258,Math.max(Math.tan(PI/6),.496/ratio))
+ const base=Math.min(1.258,Math.max(.698,.54/ratio))
  state.fov=Math.min(1.55*base+1,1.945,2*Math.atan(base/state.zoom))
  $('#in').disabled=state.zoom>2.89;$('#out').disabled=state.zoom<.72
 }
@@ -249,7 +250,7 @@ async function switchLive(){
  liveLoading=true;syncLiveButton();
  try{
    if(!renderer){
-     const {realScene}=await import('./renderer.js?v=walk10');
+     const {realScene}=await import('./renderer.js?v=atlas11');
      renderer=await realScene(canvas,data,$('#historyFilm'))
    }
    cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';state.y=1.68;assist=false;anchorLoading=false;frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
@@ -378,7 +379,7 @@ area.addEventListener('wheel',e=>{if(e.target.closest('button')||area.classList.
 let keys=new Set(),pressFrame=0,then=0
 function walk(t){
  let dt=Math.min(.054,(t-then)/1000);then=t
- if(pop.open||cinema.isOpen()||guide.isOpen()||!keys.size){keys.clear();pressFrame=0;draw();return}
+ if(document.querySelector('dialog[open]')||pop.open||cinema.isOpen()||guide.isOpen()||!keys.size){keys.clear();pressFrame=0;draw();return}
  const delta=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
  state.yaw+=delta('arrowright','arrowleft')*dt*1.32
  state.pitch=clamp(state.pitch+delta('arrowup','arrowdown')*dt*1.2,-1.405,1.415)
@@ -391,7 +392,7 @@ function walk(t){
  draw(true);pressFrame=requestAnimationFrame(walk)
 }
 window.addEventListener('keydown',e=>{
- if(pop.open||cinema.isOpen()||guide.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
+ if(document.querySelector('dialog[open]')||pop.open||cinema.isOpen()||guide.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
  let k=e.key.toLowerCase()
  if(/^[1-6]$/.test(k)){go(Number(k)-1);return}
  if(k==='f'){guide.interactNearest();return}
@@ -414,8 +415,10 @@ const setPad=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameRe
 init()
 let idleLast=0;
  function animate(t){
-  if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
+  if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 
+import {setupExplore,record} from './explore.js?v=atlas11'
+setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

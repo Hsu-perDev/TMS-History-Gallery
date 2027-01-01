@@ -1,4 +1,5 @@
-import {halls,works} from './collection.js';
+import {nearestWork,route,speak} from './journey.js?v=atlas11'
+import {halls,works} from './collection.js?v=atlas11';
 import {artifacts} from './objects-data.js';
 const PI=Math.PI,TAU=2*PI;
 const ROOT='https://tms.howard.taipei/history/';
@@ -85,10 +86,15 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  function showAnswer(t,asked){
   if(asked)append('visitor',asked);
   const message=append('teacher',t.answer);
+  if(window.speechSynthesis){
+   const audio=document.createElement('button');audio.type='button';audio.className='guide-route';audio.textContent='朗讀回答'
+   audio.onclick=()=>{if(speechSynthesis.speaking)speechSynthesis.cancel();else speak(t.answer)}
+   message.append(audio)
+  }
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=walk9';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=walk9#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=walk9#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=atlas11';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=atlas11#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=atlas11#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -102,8 +108,10 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(/下一站|下一步|下一件/.test(q)){nextTour();return}
   if(/現在|這裡|這個展區|目前展區/.test(q)){const i=current();if(kind==='hall')showAnswer({answer:halls[i].intro,url:ROOT,hall:i},q);else if(i>0){const a=artifacts[i-1];showAnswer({answer:a.story+' '+a.detail,url:ROOT+a.ref,artifact:i-1},q)}else showAnswer(topicList.at(-1),q);return}
   if(/你是誰|你叫什麼/.test(q)){showAnswer(selected===0?{answer:actors[0].t.intro}:topicList[0],q);return}
+  const exact=nearestWork(q,works)
+  if(exact&&q.length>=4){showAnswer({answer:exact.title+'。'+exact.story,url:exact.url||ROOT,hall:exact.hall},q);return}
   const match=keywords.find(([k,re])=>k!=='intro'&&re.test(q))||keywords.find(([k,re])=>re.test(q));if(match){showAnswer(topicList.find(t=>t.key===match[0]),q);return}
-  const work=works.find(w=>w.title.includes(q)&&q.length>2);if(work){showAnswer({answer:work.story,url:ROOT,hall:work.hall},q);return}
+  const work=exact||works.find(w=>w.title.includes(q)&&q.length>2);if(work){showAnswer({answer:work.story,url:ROOT,hall:work.hall},q);return}
   showAnswer({answer:'目前我是以已整理的公開校史資料提供導覽，這個問題沒有可靠的館藏答案。你可以問我八角塔、馬偕、婦學堂、橄欖球、校徽，或藤椅、銀杯等文物。更深入的資料可查閱原校史館。',url:ROOT},q)
  }
  function nextTour(){
@@ -133,7 +141,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(!canOpen())return;beforeOpen();dialog.showModal();select(i,true);otherDialog=true;
  }
  dialog.querySelector('.guide-close').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{otherDialog=false;afterClose()});
+ dialog.addEventListener('close',()=>{window.speechSynthesis?.cancel();otherDialog=false;afterClose()});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
  dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';answer(q)});
  function ahead(p,y){
@@ -171,6 +179,22 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   const moving=!!cam?.ready&&!otherDialog&&!motion.matches;
   for(const m of actors){
    const r=m.route;if(moving)m.elapsed+=dt;
+   if(m.lead){
+    const pt=m.lead[0],dx=pt?pt[0]-m.x:0,dz=pt?pt[1]-m.z:0,d=Math.hypot(dx,dz)
+    const speed=pt&&moving?1.08:0,step=Math.min(speed*dt,d)
+    if(pt&&motion.matches){[m.x,m.z]=m.lead.at(-1);m.lead=[]}
+    else if(pt&&d<.025)m.lead.shift()
+    else if(step){m.x+=step*dx/d;m.z+=step*dz/d;m.phase=(m.phase+step/.71)%1}
+    m.blend+=(Math.min(1,speed)-m.blend)*Math.min(1,dt*9)
+    if(cam){
+     const angle=Math.atan2(cam.s.x-m.x,cam.s.z-m.z),target=pt?Math.atan2(dx,dz):angle
+     m.yaw+=(mod(target-m.yaw+PI,TAU)-PI)*Math.min(1,dt*7)
+     m.col=mod(Math.round((m.yaw-angle)/(TAU/12)),12)
+    }
+    m.row=speed?1+Math.floor(m.phase*12):0
+    if(m.returning&&!m.lead.length){m.returning=false;m.lead=null}
+    continue
+   }
    const cycle=m.elapsed<1.35?0:mod(m.elapsed-1.35+(m.t.id==='jiang'?0:1.0),8.4);
    const near=cam&&Math.hypot(cam.s.x-m.x,cam.s.z-m.z)<1.65;
    const want=moving&&!near&&m.elapsed>=1.35&&cycle<6.5;
@@ -194,5 +218,12 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  }
  setZone(current());raf=requestAnimationFrame(walk);
  addEventListener('pagehide',e=>{if(!e.persisted){disposed=true;cancelAnimationFrame(raf)}});
- return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,interactNearest(){if(!cam?.ready)return;const candidates=actors.map((m,i)=>({i,d:Math.hypot(cam.s.x-m.x,cam.s.z-m.z),visible:m.visible})).filter(m=>m.visible&&m.d<=3.0).sort((a,b)=>a.d-b.d);if(candidates.length)open(candidates[0].i);else dock.querySelector('button')?.focus({preventScroll:true})},close:()=>dialog.close()};
+ return {lead(index,target,legal){
+  for(const [i,m] of actors.entries()){
+   if(index===i){
+    if(!m.lead||m.returning)m.origin=[m.x,m.z]
+    m.returning=false;m.lead=route([m.x,m.z],target,legal)
+   }else if(m.lead&&!m.returning){m.returning=true;m.lead=route([m.x,m.z],m.origin,legal)}
+  }
+ },view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,interactNearest(){if(!cam?.ready)return;const candidates=actors.map((m,i)=>({i,d:Math.hypot(cam.s.x-m.x,cam.s.z-m.z),visible:m.visible})).filter(m=>m.visible&&m.d<=3.0).sort((a,b)=>a.d-b.d);if(candidates.length)open(candidates[0].i);else dock.querySelector('button')?.focus({preventScroll:true})},close:()=>dialog.close()};
 }
