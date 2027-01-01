@@ -158,7 +158,6 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const frame=m.col+'/'+m.row;
    if(frame!==m.lastFrame){m.sprite.style.backgroundPosition=(m.col/11*100)+'% '+(m.row/12*100)+'%';m.lastFrame=frame}
    m.el.style.zIndex=feet.d>3?'1':'2';
-   const clip=Math.max(0,248-229+(feet.y-lowerTop+5)/scale);m.el.style.clipPath=clip>19?'inset(0 0 '+Math.min(248,clip).toFixed(1)+'px 0)':'';
    const near=Math.hypot(dx,dz)<2.5;const name=m.el.querySelector('.guide-name');const label=m.t.name+(near?(matchMedia('(pointer:coarse)').matches?' · 點擊對話':' · F 對話'):'');if(name.textContent!==label)name.textContent=label;
   }
  }
