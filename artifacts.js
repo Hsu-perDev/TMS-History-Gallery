@@ -96,7 +96,7 @@ function projectPins(pose=paintedState||state){
    const el=hotspots[i],x=c.x-pose.x,y=(i===8?1.24:1.11)-pose.y,z=c.z-pose.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
    const front=(c.x-pose.x)*Math.sin(c.yaw)+(pose.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
    const blocked=blockedRects.some(r=>{return sx>r.left-20&&sx<r.right+20&&yy>r.top-20&&yy<r.bottom+20});
-   const ok=ready&&!blocked&&showPins&&depth>.30&&dist<12.9&&front>0&&inSight(pose,c)&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
+   const ok=ready&&!blocked&&showPins&&depth>.30&&dist<9.5&&front>0&&inSight(pose,c)&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
    el.hidden=!ok;if(!ok)continue;
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
@@ -112,7 +112,16 @@ function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw
 function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
 function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
-function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
+function resetState(i){
+ const n=nodes[i]
+ // Leave space for the strip below the brass nameplate on direct visits.
+ // Free movement and panorama anchor changes keep the visitor's own framing.
+ const cabinet=i>0&&width>height*.8
+ const pitch=cabinet?(i===9?-.085:-.11):n.pitch
+ const zoom=cabinet?(i===9?.96:height<680?.79:.85):1
+ Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch,zoom})
+ updateFov()
+}
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
 function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
 async function go(i,initial=false,preserve=false){
