@@ -103,7 +103,7 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=heritage13';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=heritage13#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=heritage13#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=arcade15';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=arcade15#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=arcade15#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -157,7 +157,7 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
   if(!cam||!depth||cam.mode==='live')return true;
   const s=cam.s,ref=s.reference||[s.x,s.y,s.z],dx=p.x-ref[0],dy=y-ref[1],dz=p.z-ref[2],d=Math.hypot(dx,dy,dz);
   const u=mod(.5+Math.atan2(dx,-dz)/TAU,1),v=.5-Math.atan2(dy,Math.hypot(dx,dz))/PI;
-  const n=((cam.mode==='assist'?current():zone)*192+Math.min(191,Math.max(0,Math.floor(v*192))))*384+Math.floor(u*384);
+  const n=((cam.mode==='assist'?(s.anchor??current()):zone)*192+Math.min(191,Math.max(0,Math.floor(v*192))))*384+Math.floor(u*384);
   return (depth[n]||65535)/1024>d-.20
  }
  function project(){

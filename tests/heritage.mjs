@@ -4,8 +4,8 @@ import {exhibition} from '../walk-room.js'
 import {nodes,cases,free,inSight} from '../layout.js'
 import {route} from '../journey.js'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
-const depth=read('guide/heritage-depth.bin')
-assert.equal(depth.length,10*384*192*2)
+const depth=read('wing/collection-depth.bin')
+assert.equal(depth.length,12*384*192*2)
 assert.equal(nodes.length,10)
 const hall=read('room/hall.bin'),shell=exhibition.shell(new Uint16Array(hall.buffer,hall.byteOffset,hall.length/2))
 assert(shell.length>0&&shell.length%25===0)
@@ -15,7 +15,7 @@ assert(inSight(nodes[0],cases[8]))
 assert(!inSight(nodes[0],{x:0,z:-2}))
 for(const [i,n] of nodes.entries()){
  assert(free(n.x,n.z))
- for(const p of ['','thumb-','small-'])assert.equal(read('objects/heritage-'+p+i+'.webp').toString('ascii',8,12),'WEBP')
+ for(const p of ['','thumb-','small-'])assert.equal(read('wing/collection-'+p+i+'.webp').toString('ascii',8,12),'WEBP')
  if(!i)continue
  const c=cases[i-1]
  assert(inSight(n,c))

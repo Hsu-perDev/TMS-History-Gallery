@@ -1,6 +1,6 @@
 /* Main exhibition shares the exact gallery chrome; only the collection overrides below. */
 .collection-page{--serif:Gallery,"Noto Serif TC","Microsoft JhengHei",serif;--paper:#faf6ec;--ink:#30291e;--gold:#eac68a}
-.collection-page #space{background:#30241a url(objects/heritage-entry.webp) center/cover no-repeat}
+.collection-page #space{background:#30241a url(wing/collection-entry-0.webp) center/cover no-repeat}
 .collection-page #space[data-view="ready"] canvas:not([hidden]){opacity:1}
 .collection-page #space.waiting{background-color:#30241a}
 .collection-page #space.waiting canvas:not([hidden]){opacity:0}
@@ -117,7 +117,7 @@ dialog{margin:auto;border:1px solid #baa074;border-radius:10px;padding:0;max-hei
 /* Native 2304 px perspective at the selected stop; progressive worker for free look. */
 .collection-page #space[data-view="ready"]:not([data-painted="true"]) canvas{opacity:0}
 .collection-page #space[data-sharp="true"] canvas{opacity:0!important}
-.collection-page #space{background-image:url(objects/heritage-entry.webp)}
+.collection-page #space{background-image:url(wing/collection-entry-0.webp)}
 .collection-page .pin.read:after{background:#f2d496}
 .collection-page #space[data-view="ready"] canvas{transition:none}
 @media(max-width:650px){.collection-page #guideDock{left:12px}.collection-page #space #guideActor .guide-name{font-size:10px}.collection-page #heading h1{max-width:155px}}

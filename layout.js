@@ -10,6 +10,7 @@ export const nodes=[{id:'entry',name:'器物與時光',label:'入口',x:0,z:8.15
  ...cases.map(({a,x,z,yaw},i)=>({id:a.id,name:labels[i],label:labels[i],yaw,pitch:0,
    x:x-Math.sin(yaw)*2.85,z:z+Math.cos(yaw)*(i===8?3.65:2.85)}))]
 export function free(x,z){
+ if(x< -5.25)return x>=-8.18&&Math.abs(z)<.58
  if(Math.abs(x)>5.25||Math.abs(z)>9.1||Math.abs(z)>7.85&&Math.abs(x)>2.55)return false
  return !cases.some((c,i)=>Math.abs(x-c.x)<(i===8?2.36:1.1)&&Math.abs(z-c.z)<(i===8?1.56:1.55))
 }

@@ -13,3 +13,35 @@ body{overflow-x:hidden}
 .description{max-width:490px;letter-spacing:.025em}
 .description span{display:block;text-wrap:pretty}
 @media(max-width:760px){.entrance{padding-top:max(15px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}.masthead{min-height:44px}.welcome{width:100%;align-self:stretch}.welcome h1{font-size:clamp(30px,8.4vw,51px);text-wrap:balance;letter-spacing:.02em}.description{line-height:1.85;font-size:clamp(13px,3.6vw,16px);letter-spacing:0}.description span{white-space:normal}.archive{min-height:44px}.foot{margin-top:24px}}
+
+/* The octagonal tower is drawn by the same stroke used in the museum seal. */
+#overture:not([hidden]){
+ position:fixed;inset:0;z-index:100;isolation:isolate;display:flex;
+ flex-direction:column;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse at 50% 43%,#25453a,#122c26 54%,#091a17);
+ transition:opacity .55s ease,visibility .55s;overflow:hidden
+}
+#overture::before,#overture::after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;inset:clamp(14px,2.2vw,36px);
+ border:1px solid #e1c18138
+}
+#overture::after{
+ inset:auto;top:50%;width:min(64vw,42vh);height:min(91vw,61vh);border-radius:50% 50% 0 0 / 36% 36% 0 0;
+ border-bottom:0;transform:translateY(-54%);box-shadow:0 0 0 8px #d5bb8310;
+ mask-image:linear-gradient(black,transparent 95%);animation:riseIn 1.5s ease both
+}
+#overture .crest{width:clamp(66px,11vh,118px);filter:drop-shadow(0 3px 12px #ffd17922)}
+#overture svg{display:block;width:100%}
+#overture path{stroke-width:1.12;stroke-dasharray:1;animation:traceTower 1.32s cubic-bezier(.37,.05,.22,1) both}
+#overture .inscription{text-align:center;margin-top:clamp(14px,3vh,38px);animation:rubbing .92s .37s ease both}
+#overture strong{display:block;font:600 clamp(23px,3.6vw,40px)/1.45 var(--serif);letter-spacing:.16em;padding-left:.16em;color:#fff1d2}
+#overture span{display:block;margin-top:10px;font:clamp(10px,1.1vw,14px)/1.4 Georgia,serif;color:#e3c591;letter-spacing:.31em;padding-left:.31em}
+#overture i{width:154px;max-width:40vw;height:1px;margin-top:clamp(20px,4vh,40px);background:linear-gradient(90deg,transparent,#f4d599,transparent);animation:filament 1.4s .12s ease-out both}
+#overture button{position:absolute;right:max(32px,4vw);bottom:max(32px,5vh);border:0;background:none;font:13px var(--ui);letter-spacing:.13em;color:#dfcfad;cursor:pointer;padding:12px}
+#overture button:hover,#overture button:focus-visible{color:white;text-decoration:underline;text-underline-offset:6px}
+#overture.unveil{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes traceTower{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes riseIn{from{opacity:0}to{opacity:.76}}
+@keyframes rubbing{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes filament{from{transform:scaleX(.01)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){#overture:not([hidden]){display:none}}

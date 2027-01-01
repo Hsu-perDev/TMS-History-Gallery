@@ -1,11 +1,11 @@
-import {prepareScene} from './start-view.js?v=heritage13'
-import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=heritage13'
+import {prepareScene} from './start-view.js?v=arcade15'
+import {controls,navigation,passage,hallFree as legal} from './walk.js?v=arcade15'
+import {setupGuide} from './guide.js?v=arcade15'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=atlas11'
-import {makePanorama} from './collection-panorama.js?v=heritage13'
-import {setupPanels} from './panels.js?v=heritage13'
-import {setupCinema} from './cinema.js?v=heritage13'
+import {makePanorama} from './collection-panorama.js?v=arcade15'
+import {setupPanels} from './panels.js?v=arcade15'
+import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -22,8 +22,11 @@ let earlyTimer;
 const cinema=setupCinema({area,notice:text=>{const el=$('#status');el.textContent=text;el.classList.add('on');clearTimeout(earlyTimer);earlyTimer=setTimeout(()=>el.classList.remove('on'),2200)},isOtherDialogOpen:()=>pop.open})
 const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetchJSON))
 const {hits,stations}=data
-let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
+let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,frame=0,finish=0,timer,showPins=true
 const state={x:0,y:2,z:6,yaw:0,pitch:0,fov:1,zoom:1}
+const link=passage(false)
+const arrival=link.arrival(new URLSearchParams(location.search).get('from'))
+let anchor=0
 let paintedState=null,textureReady=false,frameReady=false,loadingTimer=0,assist=false,anchorLoading=false,lastDraw=0;
 const loading=$('#hallLoading');
 const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&textureReady)draw(false)},(quality,pose,pw,ph)=>{
@@ -32,7 +35,7 @@ const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&texture
  area.dataset.view='still';area.dataset.quality=quality;area.dataset.painted='true';area.dataset.station=String(current);
  area.classList.remove('waiting','load-failed');clearTimeout(loadingTimer);loading.hidden=true;
  projectPins(pose);
-},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum8',hdWidth:7680,depthUrl:'guide/hall-depth.bin',onDepth:d=>guide.setDepth(d)})
+},{urls:(i,tier)=>'wing/hall-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:7680,depthUrl:'wing/hall-depth.bin',onDepth:d=>guide.setDepth(d)})
 const seen=new Set()
 try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
 const say=text=>{
@@ -56,7 +59,7 @@ function updateHeading(){
 }
 for(const [i,hall] of halls.entries()){
  let a=document.createElement('button')
- a.innerHTML=`<div><img alt="" src="room/thumb${i}.webp"></div><span>${i?hall.title:'八角塔'}</span>`
+ a.innerHTML=`<div><img alt="" src="wing/hall-thumb-${i}.webp"></div><span>${i?hall.title:'八角塔'}</span>`
  a.title='前往'+hall.title+'（'+(i+1)+'）';a.ariaLabel='前往'+hall.title
  a.onclick=()=>go(i);strip.append(a)
 }
@@ -73,13 +76,13 @@ const principal=['248','01','76','image38','185','51','353','164','249']
 hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0))
 function projectPins(pose=mode==='live'?state:paintedState||state){
  const ready=(mode==='live'||mode==='still'&&frameReady)&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
- cinema.render(pose,w,h,ready,current,mode);
+ cinema.render(pose,w,h,ready&&(mode==='live'||anchor<link.base),current,mode);
  guide.view(pose,w,h,ready,mode==='still'&&assist?'assist':mode);
  const portal=$('#collectionPortal');
  const sy0=Math.sin(pose.yaw),cy0=Math.cos(pose.yaw),sp0=Math.sin(pose.pitch),cp0=Math.cos(pose.pitch),f0=h*.5/Math.tan(pose.fov/2);
- const px=3.7-pose.x,py=2.32-pose.y,pz=-5.6-pose.z,fd0=sy0*px-cy0*pz,dp=fd0*cp0+py*sp0;
+ const px=5.22-pose.x,py=2.02-pose.y,pz=-pose.z,fd0=sy0*px-cy0*pz,dp=fd0*cp0+py*sp0;
  const xx=w*.5+f0*(cy0*px+sy0*pz)/dp,yy=h*.5-f0*(py*cp0-fd0*sp0)/dp;
- portal.hidden=!(ready&&dp>.8&&xx>94&&xx<w-94&&yy>145&&yy<h-175&&current===0&&w>650);
+ portal.hidden=!(ready&&dp>.8&&xx>94&&xx<w-94&&yy>145&&yy<h-175&&pose.x<3.9&&!nav.moving);
  if(!portal.hidden){portal.style.left=xx+'px';portal.style.top=yy+'px'}
  if(!ready){for(const hit of hits)hit.btn.hidden=true;return}
  const lowerTop=$('#lower').getBoundingClientRect().top,blockedRects=[...document.querySelectorAll('#guideDock,#filmDock,#artifactWing,header')].map(el=>el.getBoundingClientRect());
@@ -150,22 +153,11 @@ function resetPosition(i){
  let [x,y,z,yaw,pitch]=stations[i]
  return {x,y:mode==='live'?1.68:y,z,yaw:yaw*rads,pitch,zoom:1}
 }
-function cancelTravel(){
- stamp++;active=false;area.classList.remove('moving')
-}
-function inModel(x,z){return Math.abs(x)<2.22&&z>-.92&&z<1.78}
-function legal(x,z){
- if(Math.abs(x)>4.83||z<-6.74||z>6.75||inModel(x,z))return false
- if(Math.abs(x)>3.79&&Math.abs(Math.abs(z)-3.47)<2.09)return false
- if(z>6.08&&Math.abs(Math.abs(x)-3.36)<1.02)return false
- if(z>6.26&&Math.abs(Math.abs(x)-2.08)<.71)return false
- if(z<-6.08&&Math.abs(Math.abs(x)-2.95)<.81)return false
- return true
-}
+function cancelTravel(){nav.stop()}
 function assistPose(){
- const [ax,ay,az]=stations[current],dx=state.x-ax,dy=state.y-ay,dz=state.z-az;
- const k=Math.min(1,2.6/Math.max(.01,Math.hypot(dx,dy,dz)));
- return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az]};
+ const [ax,ay,az]=link.anchors[anchor-link.base]||stations[current],dx=state.x-ax,dy=state.y-ay,dz=state.z-az;
+ const k=Math.min(1,(anchor>=link.base?.76:2.6)/Math.max(.01,Math.hypot(dx,dy,dz)));
+ return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az],anchor};
 }
 function closestStation(){
  let best=current,distance=Math.hypot(state.x-stations[current][0],state.z-stations[current][2]);
@@ -177,52 +169,22 @@ function move(x,z){
  if(legal(x,z)){state.x=x;state.z=z}
  else if(legal(x,state.z))state.x=x
  else if(legal(state.x,z))state.z=z
- if(assist&&!liveLoading&&!anchorLoading&&mode==='still'&&frameReady){const next=closestStation();if(next!==current)go(next,false,true)}
- if(mode==='live'){const next=closestStation();if(next!==current){current=next;updateHeading();area.dataset.station=String(current);if(current===0)cinema.allow();else cinema.leave()}}
-}
-function smoothTo(target,ms=780){
- cancelTravel()
- const start=performance.now(),token=stamp,old={...state}
- let d=target.yaw-old.yaw
- d=Math.atan2(Math.sin(d),Math.cos(d))
- let points=[old,target]
- const blocked=(p,q)=>Array.from({length:35},(_,k)=>k/34).some(t=>inModel(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t))
- if(blocked(old,target)){
-   let sign=Math.sign(old.x+target.x)||1
-   let corners=[{x:sign*2.53,z:2.06},{x:sign*2.53,z:-1.23}]
-   if(old.z<target.z)corners.reverse()
-   for(const q of corners)if(blocked(points.at(-2),target)&&!blocked(points.at(-2),q))points.splice(-1,0,q)
- }
- const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.z-points[i].z))
- const len=lengths.reduce((a,b)=>a+b,0)
- function travel(now){
-  if(stamp!==token)return
-  const t=reduced?1:clamp((now-start)/ms,0,1),e=t*t*(3-2*t)
-  let distance=e*len,j=0
-  while(j<lengths.length-1&&distance>lengths[j]){distance-=lengths[j];j++}
-  const s=distance/Math.max(.0001,lengths[j])
-  for(let k of ['x','z'])state[k]=points[j][k]+(points[j+1][k]-points[j][k])*s
-  for(let k of ['pitch','zoom','y'])state[k]=old[k]+(target[k]-old[k])*e
-  state.yaw=old.yaw+d*e
-  draw(t<1)
-  if(t<1)requestAnimationFrame(travel)
-  else{Object.assign(state,target);area.classList.remove('moving');active=false;draw()}
- }
- area.classList.add('moving');active=true
- requestAnimationFrame(travel)
+ if(nav.check())return
+ if(assist&&!liveLoading&&!anchorLoading&&mode==='still'&&frameReady){const next=closestStation();if(link.anchor(state,next)!==anchor)go(next,false,true)}
+ if(mode==='live'&&!nav.moving){const next=closestStation();if(next!==current){current=next;updateHeading();area.dataset.station=String(current);if(current===0)cinema.allow();else cinema.leave()}}
 }
 let loadSeq=0
 async function go(i,initial=false,preserve=false){
  if(pop.open)pop.close()
  if(((i%6)+6)%6!==0)cinema.leave();else cinema.allow()
  if(!initial)touched()
- cancelTravel()
+ if(!preserve)cancelTravel()
  current=((i%6)+6)%6
  updateHeading()
  if(liveLoading&&mode==='loading'&&!assist){Object.assign(state,resetPosition(current));return}
  let here=current,seq=++loadSeq
  let target=resetPosition(current);anchorLoading=true
- if(mode==='live'&&!initial){anchorLoading=false;smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
+ if(mode==='live'&&!initial){anchorLoading=false;nav.walkTo(target);return}
  if(mode==='live'){anchorLoading=false;Object.assign(state,target);draw();return}
  textureReady=false;frameReady=false;clearTimeout(finish);clearTimeout(loadingTimer);
  area.classList.add('waiting');area.classList.remove('load-failed');delete area.dataset.painted;area.dataset.quality='loading';
@@ -230,7 +192,8 @@ async function go(i,initial=false,preserve=false){
  loading.querySelector('span').textContent='正在載入 '+halls[here].title;loading.querySelector('button').hidden=true;
  loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},220);
  try{
-   const [loaded]=await Promise.all([pano.load(here,()=>seq===loadSeq&&mode!=='live'),guide.prepare()]);
+   anchor=preserve?link.anchor(state,here):here
+   const [loaded]=await Promise.all([pano.load(anchor,()=>seq===loadSeq&&mode!=='live'),guide.prepare()]);
    if(mode==='live'||seq!==loadSeq||!loaded)return;
    mode='still';textureReady=true;anchorLoading=false;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
  }catch{
@@ -240,7 +203,7 @@ async function go(i,initial=false,preserve=false){
 let liveLoading=false;
 const liveButton=$('#liveMode');
 function syncLiveButton(){
- area.dataset.assist=String(assist&&mode!=='live');setPad(mode==='live'||assist,assist&&mode!=='live');if(liveLoading)$('#tip span:last-child').textContent='正在準備自由走動';
+ area.dataset.assist=String(assist&&mode!=='live');setControls(mode==='live'||assist,assist&&mode!=='live');if(liveLoading)$('#tip span:last-child').textContent='正在準備自由走動';
  liveButton.disabled=liveLoading;liveButton.setAttribute('aria-pressed',String(mode==='live'));
  liveButton.title=liveButton.ariaLabel=liveLoading?'即時 3D 載入中':mode==='live'?'切換至深度全景走動':assist?'重試即時 3D':'啟用即時 3D 自由走動';
  liveButton.querySelector('span').textContent=liveLoading?'載入中…':mode==='live'?'3D 走動':assist?'深度全景':'自由走動';
@@ -252,18 +215,18 @@ async function switchLive(){
  try{
    if(!renderer){
      renderer=await prepareScene(async()=>{
-      const {realScene}=await import('./renderer.js?v=heritage13')
+      const {realScene}=await import('./renderer.js?v=arcade15')
       return realScene(canvas,data,$('#historyFilm'))
      })
    }
    cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';state.y=1.68;assist=false;anchorLoading=false;frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
- }catch(e){console.warn('Hall 3D unavailable:',e);assist=true;say('已啟用深度全景走動；仍可使用 WASD 或搖桿移動');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true,true);else if(textureReady)draw(false)}
+ }catch(e){console.warn('Hall 3D unavailable:',e);assist=true;say('已啟用深度全景走動');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true,true);else if(textureReady)draw(false)}
  finally{liveLoading=false;syncLiveButton()}
 }
 liveButton.onclick=switchLive;
 async function init(){
  const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
- Object.assign(state,resetPosition(current));updateFov();updateHeading();projectPins();
+ Object.assign(state,arrival||resetPosition(current));updateFov();updateHeading();projectPins();
  $('#entryCurtain span').textContent='正在準備'+halls[current].title
  await switchLive()
 }
@@ -324,7 +287,7 @@ function direction(x,y){
 }
 function ground(x,y){
  const d=direction(x,y)
- if(mode!=='live'||d.y>=-.08)return
+ if(mode!=='live'&&!frameReady||d.y>=-.08)return
  const t=-state.y/d.y,gx=state.x+t*d.x,gz=state.z+t*d.z
  if(legal(gx,gz))return {x:gx,z:gz}
 }
@@ -342,7 +305,7 @@ area.addEventListener('pointerdown',e=>{
 area.addEventListener('pointermove',e=>{
  if(!pointers.has(e.pointerId)){
   if(e.target.closest('button')){$('#ground').hidden=true;return}
-  if(e.pointerType!=='mouse'||active)return
+  if(e.pointerType!=='mouse'||nav.moving)return
   let hover=findHit(e.clientX,e.clientY),g=hover?null:ground(e.clientX,e.clientY),el=$('#ground')
   area.style.cursor=hover?'pointer':g?'crosshair':'grab';el.hidden=!g
   if(g){el.style.top=e.clientY+'px';el.style.left=e.clientX+'px'}
@@ -368,7 +331,7 @@ function end(e){
    const hit=pin?hits.find(h=>h.btn===pin):findHit(x,y)
    if(hit){cinema.leave();touched();ui.detail(keyIndex(hit.key));return}
    const pos=ground(x,y)
-   if(pos){touched();smoothTo({...state,...pos,y:1.77},720);return}
+   if(pos){touched();nav.walkTo(pos);return}
    if(mode==='still'&&!assist&&frameReady&&direction(x,y).y<-.12){
      const d=direction(x,y),t=-state.y/d.y
      let options=stations.map(([xx,yy,zz],i)=>({i,d:Math.hypot(xx-state.x-t*d.x,zz-state.z-t*d.z)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d)
@@ -412,16 +375,19 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
-const setPad=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameReady||anchorLoading))&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
+const nav=navigation({state,link,legal:legal,step:move,draw,
+ waiting:()=>(anchorLoading||assist&&!frameReady)&&!area.classList.contains('load-failed'),
+ ready:()=>mode==='live'||frameReady,start:()=>{touched();clearTimeout(finish)}})
+const setControls=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameReady||anchorLoading))&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
  move(x,z)
-},draw,()=>{cancelTravel();touched();clearTimeout(finish)})
+},draw,()=>{cancelTravel();touched();clearTimeout(finish)},id=>pointers.delete(id))
 init()
 let idleLast=0;
  function animate(t){
-  if(mode==='live'&&renderer&&!renderer.engine.xr.isPresenting&&!document.hidden&&!active&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
+  if(mode==='live'&&renderer&&!renderer.engine.xr.isPresenting&&!document.hidden&&!nav.moving&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=heritage13'
+import {setupExplore,record} from './explore.js?v=arcade15'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

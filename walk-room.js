@@ -1,24 +1,27 @@
-import {realScene} from './renderer.js?v=heritage13'
+import {realScene} from './renderer.js?v=arcade15'
 import {T,box,makeArtifact} from './museum-models.js'
-import {cases} from './layout.js?v=heritage13'
+import {cases} from './layout.js?v=arcade15'
 
 // hall.bin stores 25 unsigned shorts per quad, grouped by material.
-// Retain the baked shell, windows, fittings, archives and octagonal tower base.
+// Retain the baked shell, windows, fittings and octagonal tower base.
 const scale=[1.075,1,1.28]
-const useMaterial=k=>k<64&&(k<22||k>28)
+const useMaterial=k=>k<22||k===29||k>=59&&k<64
 function shell(data){
  const kept=new Uint16Array(data.length)
  let end=0
  for(let a=0;a<data.length;a+=25){
   if(!useMaterial(data[a]))continue
-  let x=0,y=0,z=0,minX=Infinity,minZ=Infinity
+  let x=0,y=0,z=0,minY=Infinity,minX=Infinity,minZ=Infinity
   for(let j=a+1;j<a+13;j+=3){
    const px=Math.abs(data[j]-32768)/3620,pz=Math.abs(data[j+2]-32768)/3620
    x=Math.max(x,px);minX=Math.min(minX,px);z=Math.max(z,pz);minZ=Math.min(minZ,pz)
-   y=Math.max(y,(data[j+1]-32768)/3620)
+   minY=Math.min(minY,(data[j+1]-32768)/3620);y=Math.max(y,(data[j+1]-32768)/3620)
   }
   if(x<2.2&&z<1.95&&y>.95&&y<3)continue
-  if(minX>=4.2&&x<5.32&&minZ>1.5&&z<5.4&&y<1.44)continue
+  // Strip the main gallery's framed photographs, brass labels, book
+  // cradles and cases as units. Leave the tall walls and structural trim.
+  if(minX>4.15&&x<5.54&&minZ>1.23&&z<5.8&&y<3.29&&(minY>.86||x<5.33))continue
+  if(data[a]<59&&minZ>6.2&&z<7.73&&minX>1.49&&x<5.3&&y<3.34&&minY>.94)continue
   kept.set(data.subarray(a,a+25),end);end+=25
  }
  return kept.subarray(0,end)
@@ -41,6 +44,23 @@ async function furnish(room,load){
   box(g,0,y,z,w+.046,w/4+.046,.044,bronze)
   const uv=plane(g,0,y,z+.024,w,w/4,plaques).geometry.attributes.uv
   for(let j=0;j<uv.count;j++)uv.setY(j,(9-i+uv.getY(j)*.99+.005)/10)
+ }
+ // New wall linings cover cast shadows baked into the original masonry.
+ const linen=mat(0xe9c997,light),oak=mat(0x764a32,wood)
+ for(const side of [-1,1]){
+  for(const bay of [-1,1]){
+   box(display,side*5.816,2.14,bay*4.46,.043,2.36,5.66,linen)
+   for(const y of [1,3.32])box(display,side*5.774,y,bay*4.46,.045,.045,5.66,brass)
+   for(const line of [-1,0,1])box(display,side*5.755,2.16,bay*4.46+line*2.78,.064,2.28,.056,oak)
+  }
+  for(const [x,z,w,h,y] of [[4.55,-9.735,2.25,2.44,2.22],[3.605,9.622,3.72,2.27,2.13]]){
+   const face=-Math.sign(z)
+   box(display,x*side,y,z,w,h,.065,oak)
+   box(display,x*side,y,z+face*.04,w-.13,h-.13,.032,brass)
+   box(display,x*side,y,z+face*.06,w-.16,h-.16,.022,linen)
+   for(const step of [-1,1])box(display,x*side+step*w*.29,y,z+face*.08,.053,h-.12,.02,oak)
+  }
+  box(display,3.665*side,.973,8.82,1.43,.09,1.04,oak)
  }
  title(display,9,3.74,-9.57,3.98)
  function cabinet(g,i){

@@ -1,9 +1,9 @@
-import {prepareScene} from './start-view.js?v=heritage13'
-import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=heritage13'
+import {prepareScene} from './start-view.js?v=arcade15'
+import {controls,navigation,passage} from './walk.js?v=arcade15'
+import {setupGuide} from './guide.js?v=arcade15'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=heritage13';
+import {makePanorama} from './collection-panorama.js?v=arcade15';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -11,8 +11,11 @@ const room=$('#space'),pins=$('#pins'),dialog=$('#objectDialog'),stage=$('#objec
 const picture=(id,kind)=>'objects/'+id+'-'+kind+'.webp';
 const poster=$('#poster'),spin=$('#spin'),modelCanvas=$('#objectCanvas');
 let viewed=new Set();try{viewed=new Set(JSON.parse(localStorage.getItem('tms-objects-1')||'[]'))}catch{}
-import {cases,nodes,free,inSight} from './layout.js?v=heritage13'
+import {cases,nodes,free,inSight} from './layout.js?v=arcade15'
 let current=0,desired=0,state={x:0,y:1.68,z:8.15,yaw:0,pitch:0,zoom:1,fov:P/3},ready=false,loadSeq=0,showPins=true,frame=0,finish=0,statusTimer=0,idlePrefetch=0,viewTimer=0;
+const link=passage(true)
+const arrival=link.arrival(new URLSearchParams(location.search).get('from'))
+let anchor=0
 let width=0,height=0,paintedState=null,textureReady=false;
 let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0,enginePromise=null,engine=null,liveGeneration=0;
 const text=(id,val)=>byId(id).textContent=val;
@@ -26,31 +29,36 @@ function stride(x,z){
  if(assist&&anchorLoading)return;
  if(free(x,state.z))state.x=x
  if(free(state.x,z))state.z=z
- if(assist){if(anchorLoading||!ready)return;let best=current,distance=Math.hypot(nodes[current].x-state.x,nodes[current].z-state.z);nodes.forEach((n,i)=>{const d=Math.hypot(n.x-state.x,n.z-state.z);if(d+.7<distance){best=i;distance=d}});if(best!==current)go(best,false,true);return}
+ if(nav.check())return
+ if(assist){if(anchorLoading||!ready)return;let best=current,distance=Math.hypot(nodes[current].x-state.x,nodes[current].z-state.z);nodes.forEach((n,i)=>{const d=Math.hypot(n.x-state.x,n.z-state.z);if(d+.7<distance){best=i;distance=d}});if(link.anchor(state,best)!==anchor)go(best,false,true);return}
+ if(nav.moving)return
  let best=0,distance=3.85
  cases.forEach((c,i)=>{const dx=c.x-state.x,dz=c.z-state.z,d=Math.hypot(dx,dz)
  if(d<distance&&dx*Math.sin(state.yaw)-dz*Math.cos(state.yaw)>d*.55){best=i+1;distance=d}})
  if(current!==best){desired=current=best;updateHeading(current)}
 }
-const setPad=controls(state,()=>walking&&ready||assist&&(ready||anchorLoading),stride,draw,()=>{touched();clearTimeout(finish)})
+const nav=navigation({state,link,legal:free,step:stride,draw,
+ waiting:()=>(anchorLoading||assist&&!ready)&&!room.classList.contains('load-failed'),
+ ready:()=>ready,start:()=>{touched();clearTimeout(finish)}})
+const setControls=controls(state,()=>walking&&ready||assist&&(ready||anchorLoading),stride,draw,()=>{nav.stop();touched();clearTimeout(finish)},id=>pointers.delete(id))
 function fallback(){
- preparing=false;walking=false;assist=true;room.dataset.assist='true';live=null;liveCanvas.hidden=true;setPad(true,true);room.dataset.view='ready';if(!textureReady&&!room.classList.contains('waiting'))go(desired,true,true);else if(textureReady)draw(false);say('已啟用深度全景走動；仍可使用 WASD 或搖桿移動')
+ preparing=false;walking=false;assist=true;room.dataset.assist='true';live=null;liveCanvas.hidden=true;setControls(true,true);room.dataset.view='ready';if(!textureReady&&!room.classList.contains('waiting'))go(desired,true,true);else if(textureReady)draw(false);say('已啟用深度全景走動')
 }
 liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
 async function bootWalk(){
  try{
   live=await prepareScene(async()=>{
-   const {walkRoom}=await import('./walk-room.js?v=heritage13')
+   const {walkRoom}=await import('./walk-room.js?v=arcade15')
    return walkRoom(liveCanvas)
   })
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
-  if(!ready){current=desired;resetState(current)}
+  if(!ready){current=desired;if(!arrival||desired)resetState(current)}
   preparing=false;assist=false;room.dataset.assist='false';textureReady=false;walking=ready=true;liveCanvas.hidden=false;loading.hidden=true
   room.classList.remove('waiting','load-failed');room.dataset.sharp='false';room.dataset.view='walk';room.dataset.quality='3d';room.dataset.painted='true'
-  setPad(true);draw()
+  setControls(true);draw()
  }catch(e){console.warn('Collection 3D unavailable:',e);fallback()}
 }
-setInterval(()=>{if(walking&&!live.engine.xr.isPresenting&&!document.hidden&&performance.now()-lastDraw>48&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
+setInterval(()=>{if(walking&&!nav.moving&&!live.engine.xr.isPresenting&&!document.hidden&&performance.now()-lastDraw>48&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
 
 function painted(quality,pose,pw,ph){
  if(!textureReady||pw!==width||ph!==height)return;
@@ -59,10 +67,10 @@ function painted(quality,pose,pw,ph){
  room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
  guide.view(pose,width,height,true,assist?'assist':'still');projectPins(pose);
 }
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{urls:(i,tier)=>'objects/heritage-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:6144,depthUrl:'guide/heritage-depth.bin',onDepth:d=>guide.setDepth(d)});
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{urls:(i,tier)=>'wing/collection-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:6144,depthUrl:'wing/collection-depth.bin',onDepth:d=>guide.setDepth(d)});
 const guide=setupGuide({area:room,kind:'collection',inSight,current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
- const n=nodes[i],el=b('',`<div><img src="objects/heritage-thumb-${i}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
+ const n=nodes[i],el=b('',`<div><img src="wing/collection-thumb-${i}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
  el.ariaLabel=i===0?'回到典藏室入口':'前往'+artifacts[i-1].name+'展櫃';el.title=el.ariaLabel;strip.append(el);railButtons.push(el);
 }
 for(let i=0;i<N;i++){
@@ -86,9 +94,9 @@ function updateFov(){
 }
 function projectPins(pose=paintedState||state){
  const sy=Math.sin(pose.yaw),cy=Math.cos(pose.yaw),sp=Math.sin(pose.pitch),cp=Math.cos(pose.pitch),f=height*.5/Math.tan(pose.fov*.5),occupied=[];
- const portal=$('#returnPortal'),dx=-pose.x,dy=2.42-pose.y,dz=9.42-pose.z,fd=sy*dx-cy*dz,depth=fd*cp+dy*sp;
+ const portal=$('#returnPortal'),dx=-5.68-pose.x,dy=2.08-pose.y,dz=-pose.z,fd=sy*dx-cy*dz,depth=fd*cp+dy*sp;
  const px=width*.5+f*(cy*dx+sy*dz)/depth,py=height*.5-f*(dy*cp-fd*sp)/depth;
- portal.hidden=!(ready&&depth>.25&&px>68&&px<width-68&&py>100&&py<height-155);
+ portal.hidden=!(ready&&!nav.moving&&pose.x> -4.1&&depth>.65&&px>68&&px<width-68&&py>100&&py<height-155);
  if(!portal.hidden){portal.style.left=px+'px';portal.style.top=py+'px'}
  const lower=$('#lower').getBoundingClientRect().top,blockedRects=[...document.querySelectorAll('#guideDock,header')].map(el=>el.getBoundingClientRect());
  const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-pose.x,c.z-pose.z)})).sort((a,b)=>a.dist-b.dist);
@@ -101,7 +109,7 @@ function projectPins(pose=paintedState||state){
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
-function assistPose(){const n=nodes[current],ax=n.x,ay=1.68,az=n.z,dx=state.x-ax,dy=state.y-ay,dz=state.z-az,k=Math.min(1,2.6/Math.max(.01,Math.hypot(dx,dy,dz)));return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az]}}
+function assistPose(){const n=nodes[current],[ax,ay,az]=link.anchors[anchor-link.base]||[n.x,1.68,n.z],dx=state.x-ax,dy=state.y-ay,dz=state.z-az,k=Math.min(1,(anchor>=link.base?.76:2.6)/Math.max(.01,Math.hypot(dx,dy,dz)));return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az],anchor}}
 function draw(fast=false){if(!width||!height)return;room.dataset.camera=[state.x,state.y,state.z].map(v=>v.toFixed(3)).join(',');updateFov();if(walking){
  lastDraw=performance.now();liveFast=fast;paintedState={...state};room.dataset.station=String(current)
  guide.view(state,width,height,true,'live');projectPins(state)
@@ -112,27 +120,37 @@ function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw
 function sizeRoom(){width=room.clientWidth;height=room.clientHeight;draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
 function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
-function resetState(i){
+function stationPose(i){
  const n=nodes[i]
  // Leave space for the strip below the brass nameplate on direct visits.
  // Free movement and panorama anchor changes keep the visitor's own framing.
  const cabinet=i>0&&width>height*.8
  const pitch=cabinet?(i===9?-.085:-.11):n.pitch
  const zoom=cabinet?(i===9?.96:height<680?.79:.85):1
- Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch,zoom})
+ return {x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch,zoom}
+}
+function resetState(i){
+ Object.assign(state,stationPose(i))
  updateFov()
 }
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
 function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
 async function go(i,initial=false,preserve=false){
  const next=mod(i,nodes.length);desired=next;anchorLoading=true;stopPrefetch();const seq=++loadSeq;
+ if(!preserve)nav.stop()
  if(!initial)touched();
- updateHeading(next);if(preparing){current=next;resetState(next);return}if(walking){anchorLoading=false;current=next;resetState(next);draw();return}ready=false;textureReady=false;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
+ updateHeading(next);if(preparing){current=next;resetState(next);return}if(walking){
+  anchorLoading=false;current=next
+  if(!initial&&!document.querySelector('dialog[open]'))nav.walkTo(stationPose(next))
+  else{resetState(next);draw()}
+  return
+ }ready=false;textureReady=false;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
  viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
  try{
-  const [loaded]=await Promise.all([pano.load(next,()=>seq===loadSeq),guide.prepare()]);
+  anchor=preserve?link.anchor(state,next):next
+  const [loaded]=await Promise.all([pano.load(anchor,()=>seq===loadSeq),guide.prepare()]);
   if(seq!==loadSeq||!loaded)return;
   current=next;anchorLoading=false;if(!preserve)resetState(current);textureReady=true;
   draw(false);prefetchNext(current);
@@ -155,18 +173,17 @@ function pick(x,y){const state=paintedState||getState();
  }
  return best;
 }
-function ground(x,y){if(walking||assist)return null;const state=paintedState||getState();
+function ground(x,y){if(!ready)return null;const state=paintedState||getState();
  const d=direction(x,y);if(d.y>-.12)return null;
  const t=-state.y/d.y,xx=state.x+d.x*t,zz=state.z+d.z*t;
- if(Math.abs(xx)>3.05||zz<-8.4||zz>9)return null;
- const opts=nodes.map((n,i)=>({i,d:Math.hypot(n.x-xx,n.z-zz)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d);
- return opts[0]&&opts[0].d<4.1?opts[0].i:null;
+ return free(xx,zz)?{x:xx,z:zz}:null
+
 }
 let pointers=new Map(),dragged=false,startX=0,startY=0,lastX=0,lastY=0,pinch=1,initialZoom=1;
 const span=()=>{const [a,b]=[...pointers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
 room.addEventListener('pointerdown',e=>{
  if(e.button!==0||e.target.closest('button,a')||!ready)return;
- room.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{room.setPointerCapture(e.pointerId)}catch{}
+ nav.stop();room.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{room.setPointerCapture(e.pointerId)}catch{}
  if(pointers.size===1){dragged=false;startX=lastX=e.clientX;startY=lastY=e.clientY}else if(pointers.size===2){pinch=span();initialZoom=state.zoom;dragged=true}
  $('#ground').hidden=true;
 });
@@ -188,17 +205,18 @@ function endPointer(e){
  room.classList.remove('dragging');room.style.cursor='grab';
  if(dragged||!ready||e.type!=='pointerup')return;
  const i=pick(e.clientX,e.clientY);if(i>=0){openObject(i);return}
- const g=ground(e.clientX,e.clientY);if(g!==null)go(g);
+ const g=ground(e.clientX,e.clientY);if(g!==null)nav.walkTo(g);
 }
 room.addEventListener('pointerup',endPointer);room.addEventListener('pointercancel',endPointer);room.addEventListener('lostpointercapture',endPointer);
 room.addEventListener('pointerleave',()=>$('#ground').hidden=true);
 room.addEventListener('wheel',e=>{if(!ready||e.target.closest('button,a'))return;e.preventDefault();touched();setZoom(state.zoom*Math.exp(-.00145*clamp(e.deltaY,-190,190)))},{passive:false});
 loading.querySelector('button').onclick=()=>go(desired,true);
 $('#prevStop').onclick=()=>go(desired-1);$('#nextStop').onclick=()=>go(desired+1);
-$('#reset').onclick=()=>{if(!ready){go(desired);return}resetState(current);draw();$('#tip').classList.remove('gone')};
+$('#reset').onclick=()=>{if(!ready){go(desired);return}nav.stop();go(current,true);$('#tip').classList.remove('gone')};
 $('#in').onclick=()=>setZoom(state.zoom*1.22);$('#out').onclick=()=>setZoom(state.zoom/1.22);
 $('#markers').onclick=e=>{showPins=!showPins;const b=e.currentTarget;b.innerHTML=icon(showPins?'spot':'hidden');b.title=b.ariaLabel=showPins?'隱藏展品光點':'顯示展品光點';b.setAttribute('aria-pressed',String(showPins));projectPins()};
 $('#inspect').onclick=()=>desired?openObject(desired-1):$('#helpDialog').showModal();
+$('#walkBack').onclick=()=>{$('#mapDialog').close();$('#returnPortal').click()}
 $('#mapEntry').onclick=()=>{$('#mapDialog').close();go(0)};
 $('#openMap').onclick=()=>$('#mapDialog').showModal();
 $('#openIndex').onclick=()=>$('#indexDialog').showModal();
@@ -334,6 +352,8 @@ stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up
 stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setModelZoom(zoom*Math.exp(-e.deltaY*.0012))}},{passive:false});
 stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setModelZoom(zoom*1.2);else if(k==='-')setModelZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
 
-sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true);bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=heritage13'
+sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
+if(arrival&&initial<0)Object.assign(state,arrival)
+bootWalk();if(initial>=0)openObject(initial);
+import {setupExplore,record} from './explore.js?v=arcade15'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

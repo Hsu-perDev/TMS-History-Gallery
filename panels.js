@@ -57,15 +57,16 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
      <div class="mapLayout">
      <div class="floorPlan" aria-label="展廳平面圖">
       ${coords.map(([x,y],i)=>`<button data-go="${i}" title="${halls[i].title}" aria-label="${halls[i].title}" class="${i===current()?'on':''}" style="left:${x}%;top:${y}%">${norm(i+1)}</button>`).join('')}
-      <i class="visitor" style="left:${50+state.x*100/11}%;top:${50+state.z*100/15.6}%"></i>
+      <i class="visitor" style="left:${Math.min(98,Math.max(2,50+state.x*100/11))}%;top:${50+state.z*100/15.6}%"></i>
      </div>
-     <div class="placeList">${halls.map((room,i)=>`<button class="${current()===i?'on':''}" data-go="${i}"><img src="room/thumb${i}.webp" alt=""><span>${norm(i+1)}</span><strong>${room.title}</strong><small>${works.filter(o=>o.hall===i).length} 組</small></button>`).join('')}</div>
-     </div></div>`)
+     <div class="placeList">${halls.map((room,i)=>`<button class="${current()===i?'on':''}" data-go="${i}"><img src="wing/hall-thumb-${i}.webp" alt=""><span>${norm(i+1)}</span><strong>${room.title}</strong><small>${works.filter(o=>o.hall===i).length} 組</small></button>`).join('')}</div>
+     </div><button id="walkAcross" class="corridor-route">沿右側木廊走到典藏室 →</button></div>`)
+    $('#walkAcross').onclick=()=>{pop.close();document.querySelector('#collectionPortal').click()}
     all('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go))
  }
  function guide(){
    let i=current(),hall=halls[i]
-   render('guide',`<img class="hero" src="room/thumb${i}.webp" alt="${hall.title}展廳"><div class="content">
+   render('guide',`<img class="hero" src="wing/hall-thumb-${i}.webp" alt="${hall.title}展廳"><div class="content">
     ${heading('GALLERY '+norm(i+1)+' · '+hall.en,hall.title)}
     <p class="copy">${hall.intro}</p>
     <div class="actions"><button class="btn dark" id="choose">本區館藏</button>${listen}<button class="btn" id="next">${i===5?'回到序廳':'下一展區'}</button></div>
@@ -77,10 +78,10 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
  function help(){
   render('help',`<div class="content">${heading('VISITOR GUIDE','參觀說明')}
    <h3>環視與移動</h3>
-   <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'||mode()==='assist'?'左側搖桿、方向鍵或 WASD 自由移動，Q / E 轉向，靠近老師按 F 對話。'+(mode()==='assist'?'目前為深度全景近似走動，部分遮擋與視差可能不精確。':''):'畫面載入後可使用鍵盤或搖桿走動。'}按 R 回到目前展區的起點。</p>
+   <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'||mode()==='assist'?'點地板、方向鍵或 WASD 自由移動，手機左側滑動行走、右側環視，Q / E 轉向，靠近老師按 F 對話。'+(mode()==='assist'?'目前為深度全景近似走動，部分遮擋與視差可能不精確。':''):'畫面載入後可使用鍵盤或觸控走動。'}按 R 回到目前展區的起點。穿過八角塔右側的木廊即可抵達典藏室。</p>
    <h3>尋找展品</h3>
    <p>點選發光圓點、相框或展櫃閱讀故事。序廳綠色展牆可播放一分鐘校史影片，點選放大按鈕可使用完整播放器（鍵盤 V 也能開啟）。再點一下照片就能放大，拖曳查看細節。點下方縮圖或按數字鍵 1 至 6 切換展區。</p>
-   <div class="actions"><a class="btn artifact-link" href="artifacts.html?v=heritage13">進入文物典藏室</a><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>
+   <div class="actions"><a class="btn artifact-link" href="artifacts.html?v=arcade15">進入文物典藏室</a><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>
    <details open><summary>關於展館與影像來源</summary>
    <p>這座線上展館取材自真樓的磚拱與埔頂校園。空間動線為虛擬策展設計，八角塔模型依史照示意重建，尺寸與顏色未經現地測繪。</p>
    <p>館藏圖像與史料出自${ext(source,'新北市私立淡江高級中學校史館')}。本站重新撰寫導覽文字，將照片編排於立體場景中。除另有標示外，改編內容採${ext(cc,'創用 CC 姓名標示－非商業性－相同方式分享 4.0')}授權。部分影像權利歸原權利人，另行使用前請向原館確認。</p>
@@ -102,7 +103,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
    if(!restore){filter=which;term='';scroll=0}
    render('catalog',`<div class="content"><header><div>${heading('ARCHIVE','館藏圖錄')}</div>
     <label class="search">${icon('search')}<input type="search" id="query" aria-label="搜尋館藏" placeholder="搜尋展品、人物或年份"></label></header>
-    <div class="actions"><a class="btn artifact-link" href="artifacts.html?v=heritage13">文物典藏室 · 9 件 3D 器物</a></div>
+    <div class="actions"><a class="btn artifact-link" href="artifacts.html?v=arcade15">文物典藏室 · 9 件 3D 器物</a></div>
     <div class="filters">${['全部',...halls.map(o=>o.title)].map((title,i)=>`<button class="filter" data-hall="${i-1}">${title}</button>`).join('')}<span id="progress">已看 ${seen.size} / ${works.length}</span></div></div>
     <div id="results"></div>`)
    $('#query').value=term
@@ -129,7 +130,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
       <h2 id="popTitle">${o.title}</h2>
       <div class="meta">${o.period}<em></em>${o.type}</div>
       <p class="copy">${o.story}</p>
-      <div class="actions">${artifactMap[o.key]?`<a class="btn artifact-link" href="artifacts.html?v=heritage13#${artifactMap[o.key]}">360° 檢視器物</a>`:""}${listen}<button class="btn" id="locate">${icon('location')}前往展區</button><button class="btn" id="allWorks">${origin?'返回圖錄':'館藏圖錄'}</button></div>
+      <div class="actions">${artifactMap[o.key]?`<a class="btn artifact-link" href="artifacts.html?v=arcade15#${artifactMap[o.key]}">360° 檢視器物</a>`:""}${listen}<button class="btn" id="locate">${icon('location')}前往展區</button><button class="btn" id="allWorks">${origin?'返回圖錄':'館藏圖錄'}</button></div>
       <div class="credits"><span>影像來源　${pic.credit?(pic.url?ext(pic.url,pic.credit):pic.credit):ext(sourceLink,'淡江中學校史館')}</span>${pic.credit?'':ext(cc,'CC BY-NC-SA 4.0')}</div>
       ${group.length>1?`<div class="pager"><button id="last">上一件</button><span>${norm(place+1)}　/　${norm(group.length)}</span><button id="following">下一件</button></div>`:''}
      </div></article>`,origin?()=>catalog(-1,true):()=>pop.close())

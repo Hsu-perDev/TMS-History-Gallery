@@ -1,34 +1,48 @@
-export function controls(s,enabled,move,draw,start){
- const pad=document.createElement('div'),thumb=document.createElement('i')
- pad.hidden=true;pad.id='walkPad';pad.role='group';pad.ariaLabel='拖曳搖桿移動，另一指拖曳畫面環視'
- pad.append(thumb);document.querySelector('#museum').append(pad)
+import {route} from './journey.js?v=atlas11'
+
+// Shared by both galleries. The left third accepts an unmarked touch drag.
+// A tap still reaches the exhibit or floor, and the rest of the glass pans.
+export function controls(s,enabled,move,draw,start,cancelTap){
+ const area=document.querySelector('#space')
  const keys=new Set(),valid=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']
- let id=null,x=0,y=0,frame=0,last=0
- function release(){id=null;x=y=0;thumb.style.transform='';pad.classList.remove('held')}
+ let touch=null,x=0,y=0,frame=0,last=0
+ function release(){touch=null;x=y=0}
  function clear(){release();keys.clear()}
  function tick(t){
   frame=0
   if(!enabled()||document.querySelector('dialog[open]'))clear()
-  if(!keys.size&&id===null){draw(false);return}
-  const dt=Math.min(.12,Math.max(0,(t-last)/1000));last=t
+  if(!keys.size&&!touch?.dragging){draw(false);return}
+  const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t
   const held=(a,b)=>Number(keys.has(a)||keys.has(b))
   s.yaw+=(held('e')-held('q'))*dt*1.6
   const f=held('w','arrowup')-held('s','arrowdown')-y,r=held('d','arrowright')-held('a','arrowleft')+x
   const step=1.85*dt/Math.max(1,Math.hypot(f,r)),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw)
-  const count=Math.max(1,Math.ceil(dt/.04));for(let i=0;i<count;i++)move(s.x+step*(cos*r+sin*f)/count,s.z+step*(sin*r-cos*f)/count)
+  const count=Math.max(1,Math.ceil(dt/.04))
+  for(let i=0;i<count;i++)move(s.x+step*(cos*r+sin*f)/count,s.z+step*(sin*r-cos*f)/count)
   draw(true);frame=requestAnimationFrame(tick)
  }
  function run(){if(!frame){start();last=performance.now();frame=requestAnimationFrame(tick)}}
- function push(e){
-  if(e.pointerId!==id)return
-  const box=pad.getBoundingClientRect(),dx=e.clientX-box.left-box.width/2,dy=e.clientY-box.top-box.height/2
-  const radius=box.width*.315,d=Math.hypot(dx,dy),k=Math.min(1,d/radius)/Math.max(1,d)
-  x=d<4?0:dx*k;y=d<4?0:dy*k
-  thumb.style.transform='translate('+x*radius+'px,'+y*radius+'px)'
- }
- pad.onpointerdown=e=>{if(id!==null||e.button!==0||!enabled())return;e.preventDefault();id=e.pointerId;pad.setPointerCapture(id);pad.classList.add('held');push(e);run()}
- pad.onpointermove=push
- pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(id===e.pointerId)release()}
+ area.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||!enabled()||e.target.closest('button,a'))return
+  if(!e.isPrimary){if(!touch?.dragging)release();return}
+  if(e.clientX<area.clientWidth*.36)touch={id:e.pointerId,x:e.clientX,y:e.clientY}
+ },true)
+ area.addEventListener('pointermove',e=>{
+  if(e.pointerId!==touch?.id)return
+  const dx=e.clientX-touch.x,dy=e.clientY-touch.y,d=Math.hypot(dx,dy)
+  e.stopImmediatePropagation()
+  if(!touch.dragging&&d<9)return
+  if(!touch.dragging){
+   touch.dragging=true
+   // Retire just the pending tap in the view controller; retain capture.
+   cancelTap(e.pointerId)
+  }
+  const k=Math.min(1,Math.max(0,d-6)/48)/Math.max(1,d)
+  x=dx*k;y=dy*k;run()
+ },true)
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(name,e=>{
+  if(e.pointerId===touch?.id)release()
+ },true)
  addEventListener('keydown',e=>{
   const k=e.key.toLowerCase()
   if(!enabled()||!valid.includes(k)||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea,[contenteditable]'))return
@@ -36,5 +50,111 @@ export function controls(s,enabled,move,draw,start){
  },true)
  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  addEventListener('blur',clear);document.addEventListener('visibilitychange',clear)
- return (on,approx=false)=>{clear();pad.hidden=!on;document.querySelector('#tip span:last-child').textContent=on?(matchMedia('(pointer:coarse)').matches?'左側搖桿移動':'WASD 移動 · Q/E 轉向 · F 對話')+(approx?'（深度全景）':''):'全景模式 · 縮圖換站'}
+ return on=>{
+  clear()
+  document.querySelector('#tip span:last-child').textContent=on?(matchMedia('(pointer:coarse)').matches?'左側滑動行走 · 右側環視':'點地板或 WASD 行走 · Q/E 轉向 · F 對話'):'載入展廳中'
+ }
+}
+
+export function hallFree(x,z){
+ if(x>4.83)return x<=7.77&&Math.abs(z)<.58
+ if(x< -4.83||z< -6.74||z>6.75||Math.abs(x)<2.22&&z>-.92&&z<1.78)return false
+ if(Math.abs(x)>3.79&&Math.abs(Math.abs(z)-3.47)<2.09)return false
+ if(z>6.08&&Math.abs(Math.abs(x)-3.36)<1.02)return false
+ if(z>6.26&&Math.abs(Math.abs(x)-2.08)<.71)return false
+ if(z< -6.08&&Math.abs(Math.abs(x)-2.95)<.81)return false
+ return true
+}
+
+export function passage(collection){
+ const side=collection?-1:1,base=collection?10:6,door=collection?5.93:5.52
+ const entry=collection?'hall':'collection',dest=collection?'hall':'artifacts'
+ const name=collection?'校史主展館':'文物典藏室'
+ return {
+  side,base,door,name,
+  anchors:[[side*3.26,1.68,0],[side*door,1.68,0]],
+  anchor(s,i){
+   const u=side*s.x
+   if(u>=4.56&&Math.abs(s.z)<1.62)return base+1
+   if(u>2.31&&Math.abs(s.z)<1.69)return base
+   return i
+  },
+  target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
+  crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
+  url:dest+'.html?v=arcade15&from='+(collection?'collection':'hall'),
+  arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
+ }
+}
+
+// The floor, shortcuts and the two passage signs use the same collision map.
+// Keep the travel clock stopped when the next panorama is being decoded.
+export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
+ let token=0,leaving=false,moving=false,warmed=false
+ const area=document.querySelector('#space')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const portal=document.querySelector('.space-portal')
+ function stop(){token++;moving=false;area.classList.remove('moving')}
+ function check(){
+  if(leaving)return true
+  if(!warmed&&link.side*s.x>3&&Math.abs(s.z)<2&&!navigator.connection?.saveData){
+   warmed=true
+   const hint=document.createElement('link');hint.rel='prefetch';hint.href=link.url;document.head.append(hint)
+  }
+  if(!link.crossing(s))return false
+  leaving=true;stop()
+  const veil=document.createElement('div')
+  veil.id='crossing';veil.role='status';veil.textContent='前往'+link.name
+  document.querySelector('#museum').append(veil)
+  setTimeout(()=>location.assign(link.url),reduced?0:230)
+  return true
+ }
+ addEventListener('pageshow',e=>{
+  if(!e.persisted||!leaving)return
+  leaving=false;document.querySelector('#crossing')?.remove()
+  Object.assign(s,link.arrival(link.side===1?'collection':'hall'));draw(false)
+ })
+ function walkTo(target,arrive,via=false){
+  if(leaving||!ready()||!legal(target.x,target.z))return
+  stop();start()
+  const path=route([s.x,s.z],[target.x,target.z],legal)
+  const end=path.at(-1)||[s.x,s.z]
+  if(Math.hypot(end[0]-target.x,end[1]-target.z)>.47)return
+  if(path.length&&Math.hypot(end[0]-target.x,end[1]-target.z)<.025)path.pop()
+  path.push([target.x,target.z])
+  const old={...s},id=token
+  let total=0,x=s.x,z=s.z
+  for(const p of path){total+=Math.hypot(p[0]-x,p[1]-z);[x,z]=p}
+  const turn=Math.atan2(Math.sin((target.yaw??s.yaw)-s.yaw),Math.cos((target.yaw??s.yaw)-s.yaw))
+  let last=performance.now(),distance=0,elapsed=0
+  moving=true;area.classList.add('moving')
+  function tick(t){
+   if(id!==token||leaving)return
+   if(document.hidden||document.querySelector('dialog[open]')){stop();draw(false);return}
+   const dt=Math.min(.075,(t-last)/1000);last=t
+   if(waiting()){requestAnimationFrame(tick);return}
+   if(!ready()){stop();return}
+   elapsed+=dt
+   let budget=reduced?100:dt*Math.min(via?3.35:5,Math.max(2.3,total/1.75))
+   while(path.length&&budget>0&&!waiting()){
+    const dx=path[0][0]-s.x,dz=path[0][1]-s.z,len=Math.hypot(dx,dz)
+    if(len<.012){path.shift();continue}
+    const stride=Math.min(.06,budget,len),ox=s.x,oz=s.z
+    step(ox+dx*stride/len,oz+dz*stride/len)
+    if(id!==token||leaving)return
+    if(Math.hypot(s.x-ox,s.z-oz)<.00001){stop();draw(false);return}
+    budget-=stride;distance+=stride
+   }
+   const k=reduced?1:Math.min(1,Math.max(distance/Math.max(.01,total),elapsed/(via?1.15:1.6)))
+   const ease=k*k*(3-2*k)
+   s.yaw=old.yaw+turn*ease
+   for(const key of ['zoom','pitch','y'])s[key]=old[key]+((target[key]??old[key])-old[key])*ease
+   if(path.length||waiting()){draw(true);requestAnimationFrame(tick);return}
+   Object.assign(s,target);stop();if(check())return
+   arrive?.();draw(false)
+  }
+  requestAnimationFrame(tick)
+ }
+ portal.href=link.url
+ portal.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||!ready())return;e.preventDefault();walkTo(link.target,null,true)}
+ return {stop,check,walkTo,get moving(){return moving},get leaving(){return leaving}}
 }
