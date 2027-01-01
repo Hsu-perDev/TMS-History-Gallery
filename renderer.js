@@ -1,6 +1,6 @@
 // A static mesh with separate UVs for materials and baked indirect lighting.
 import * as T from './vendor/three.module.min.js'
-import {loadGuideActor} from './character-mesh.js?v=atlas11'
+import {loadGuideActor} from './character-mesh.js?v=heritage13'
 const vertexShader=`
 attribute vec2 illumination;
 varying vec2 tex, sampleLight;
@@ -42,7 +42,7 @@ void main(){
   color=mix(color,vec3(1.)-.16/(1.+max(color-.84,vec3(0.))*6.25),step(vec3(.84),color));
   gl_FragColor=vec4(color,opacity);
 }`
-export async function realScene(canvas,model,video){
+export async function realScene(canvas,model,video,exhibit=null){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false});
  if(!gl)throw Error('WebGL2 unavailable')
  const engine=new T.WebGLRenderer({canvas,context:gl,antialias:true})
@@ -62,8 +62,8 @@ export async function realScene(canvas,model,video){
     }))
     return loaded.get(path)
  }
- const [bin,lmap,trees,tex,posterTex,people]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map(m=>texture(m.file))),loader.loadAsync('media/film-poster.webp'),Promise.all(['jiang','su'].map(loadGuideActor))])
- const data=new Uint16Array(bin)
+ const [bin,lmap,trees,tex,posterTex,people]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map((m,k)=>exhibit&&!exhibit.useMaterial(k)?null:texture(m.file))),video&&loader.loadAsync('media/film-poster.webp'),Promise.all(['jiang','su'].map(loadGuideActor))])
+ const raw=new Uint16Array(bin),data=exhibit?exhibit.shell(raw):raw
  const mirror=new T.WebGLRenderTarget(460,300,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
  const viewport=new T.Vector2()
  let ground
@@ -72,7 +72,7 @@ export async function realScene(canvas,model,video){
   let n=(b-a)/25,p=new Float32Array(n*12),uv=new Float32Array(n*8),lm=new Float32Array(n*8),els=new (n*4>65535?Uint32Array:Uint16Array)(n*6)
   for(let i=0;i<n;i++){
     let base=a+i*25+1
-    for(let j=0;j<12;j++)p[i*12+j]=(data[base+j]-32768)/3620
+    for(let j=0;j<12;j++)p[i*12+j]=(data[base+j]-32768)/3620*(exhibit?.scale[j%3]??1)
     for(let j=0;j<8;j++)uv[i*8+j]=(data[base+12+j]-32768)/666
     let [l,t,r,d]=Array.from(data.subarray(base+20,base+24),k=>k/65535)
     lm.set([l,t,r,t,r,d,l,d],i*8)
@@ -104,15 +104,19 @@ export async function realScene(canvas,model,video){
  })
  const plane=new T.PlaneGeometry(2.8,2.8)
  for(let z of [-4.69,.01,4.462])for(let x of [-2.915,2.915]){
-  const b=new T.Mesh(plane,glowMat);b.position.set(x,3.968,z);lanterns.add(b)
+  const b=new T.Mesh(plane,glowMat);b.position.set(x*(exhibit?.scale[0]??1),3.968,z*(exhibit?.scale[2]??1));lanterns.add(b)
  }
  room.add(lanterns)
  // A real geometry plane inset inside the brass trim; opaque architecture and the
  // miniature now depth-occlude the video automatically.
- const filmTex=new T.VideoTexture(video);filmTex.colorSpace=T.NoColorSpace;filmTex.minFilter=T.LinearFilter;filmTex.magFilter=T.LinearFilter;filmTex.generateMipmaps=false;
+ let filmMat,filmTex
+ if(video){
+ filmTex=new T.VideoTexture(video);filmTex.colorSpace=T.NoColorSpace;filmTex.minFilter=T.LinearFilter;filmTex.magFilter=T.LinearFilter;filmTex.generateMipmaps=false;
  posterTex.colorSpace=T.NoColorSpace;
- const filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
+ filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
+ }
+ if(exhibit)await exhibit.furnish(room,texture)
  // Genuine animated meshes in free-walk mode; keep the existing sprite fallback
  // for devices that cannot allocate the extra geometry.
  const hemi=new T.HemisphereLight(0xfff3e0,0x998580,2.55);room.add(hemi);
@@ -120,6 +124,18 @@ export async function realScene(canvas,model,video){
  const fill=new T.DirectionalLight(0xe2eaff,.8);fill.position.set(4,3,-3);room.add(fill);
 
  people.forEach(p=>room.add(p.root));
+ // The baked walls already contain display colours. Convert only lit surfaces
+ // (skin, fabrics, exhibits) from the linear lighting pass into display tones.
+ function finishSurface(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
+   'gl_FragColor.rgb=pow(clamp(gl_FragColor.rgb*vec3(.79,.84,.94),0.,1.),vec3(.49));')
+ }
+ room.traverse(m=>{
+  if(!m.isMesh)return
+  for(const material of [].concat(m.material)){
+   if(material.isMeshStandardMaterial)material.onBeforeCompile=finishSurface
+  }
+ })
  // Static architectural meshes and their bounds do not change with the camera.
  room.updateMatrixWorld(true)
  const staticRoot=new Set(people.map(p=>p.root))
@@ -135,7 +151,7 @@ export async function realScene(canvas,model,video){
    }
    const {x,y,z,yaw,pitch,fov}=state;
    cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.updateProjectionMatrix()
-   if(video.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
+   if(video?.readyState>=2&&!videoMap){filmMat.map=filmTex;filmMat.needsUpdate=true;videoMap=true}
    people.forEach((person,i)=>{person.apply(avatar?.[i]);document.getElementById('guideActor-'+['jiang','su'][i])?.classList.toggle('mesh-missing',!!person.missing)})
    const key=[x,y,z,yaw,pitch,fov,rw,rh].join('/');
    if(ground&&key!==mirrorKey&&(!moving||now-lastMirror>100)){mirrorKey=key;lastMirror=now;ground.visible=false;const vis=people.map(({root})=>root.visible);people.forEach(({root})=>root.visible=false);

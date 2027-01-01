@@ -28,7 +28,7 @@ const mod=(v,n)=>(v%n+n)%n;
 function rectangle(x,z,w,d){return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]}
 function pathFor(kind,i,j,continuous=false){
  const side=j===0?-1:1;
- if(continuous){if(kind==='hall')return [[side*1.45,2.35],[side*2.85,2.35],[side*2.95,-4.85],[side*2.35,-5.15],[side*1.35,-4.75],[side*2.75,-3.0],[side*2.85,3.25],[side*1.35,4.3]];return [[side*1.35,5.5],[side*2.35,5.1],[side*2.45,-6.7],[side*1.35,-6.7],[side*1.45,1.65],[side*1.6,4.65]];}
+ if(continuous){if(kind==='hall')return [[side*1.45,2.35],[side*2.85,2.35],[side*2.95,-4.85],[side*2.35,-5.15],[side*1.35,-4.75],[side*2.75,-3.0],[side*2.85,3.25],[side*1.35,4.3]];return [[side*1.45,3.25],[side*2.92,3.6],[side*2.95,-6.7],[side*1.35,-6.7],[side*1.65,-2.7],[side*2.8,-2.35],[side*2.83,3.38],[side*1.42,4.3]];}
  if(kind==='hall'){
   // Longer rounded loops follow the accessible aisles and the front of the
   // tower pedestal. No path enters the pedestal's collision rectangle.
@@ -37,10 +37,9 @@ function pathFor(kind,i,j,continuous=false){
   const x=i===1||i===3?-2.55:2.55,z=i<=2?-3.47:3.47;
   return rectangle(x,z+side*1.55,.82,1.1);
  }
- if(i===0)return [[side*1.20,1.85],[side*2.10,1.85],[side*2.10,4.20],[side*1.20,4.20]];
- const k=i-1,z=k<4?-6.15+3.35*k:k<8?-6.15+3.35*(k-4):-8.1;
- // Do not cross the center bench (x = ±.59) or the display cabinets.
- return k<8?rectangle(side*1.35,Math.max(-6.7,Math.min(6.3,z)),.74,1.8):rectangle(side*1.35,-4.10,.85,1.6);
+ if(i===0||i===9)return rectangle(side*1.85,3.32,.84,1.58);
+ return rectangle(side*2.94,[-6.08,-2.88,2.88,6.08][(i-1)%4],.74,1.8);
+
 }
 function rounded(route){
  const pts=[],mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
@@ -51,7 +50,7 @@ function rounded(route){
  let lens=pts.map((p,k)=>Math.hypot(pts[(k+1)%pts.length][0]-p[0],pts[(k+1)%pts.length][1]-p[1]));
  return {pts,lens,total:lens.reduce((a,b)=>a+b,0)}
 }
-export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterClose=()=>{},canOpen=()=>true}){
+export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeOpen=()=>{},afterClose=()=>{},canOpen=()=>true}){
  const museum=document.querySelector('#museum'),lower=document.querySelector('#lower');
  const dock=document.createElement('div');dock.id='guideDock';dock.setAttribute('aria-label','選擇虛擬導覽老師');museum.append(dock);
  const actors=TEACHERS.map((t,i)=>{
@@ -84,7 +83,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(continuous)i=100;
   if(i===zone)return;zone=i;
   actors.forEach((m,j)=>{
-   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?(j===0?2.05:2.35):m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;let rest=m.distance,k=0;
+   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?(kind==='hall'?(j===0?2.05:2.35):.8):m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;let rest=m.distance,k=0;
    while(k<m.route.lens.length-1&&rest>m.route.lens[k])rest-=m.route.lens[k++]
    const p=m.route.pts[k],q=m.route.pts[(k+1)%m.route.pts.length],t=rest/Math.max(.001,m.route.lens[k])
    m.x=p[0]+(q[0]-p[0])*t;m.z=p[1]+(q[1]-p[1])*t;m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;m.col=0;
@@ -104,7 +103,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=focus12';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=focus12#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=focus12#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=heritage13';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=heritage13#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=heritage13#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -168,7 +167,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const dx=m.x-s.x,dz=m.z-s.z,fd=sy*dx-cy*dz;
    function p(y){const dy=y-s.y,d=fd*cp+dy*sp;return {d,x:w*.5+f*(cy*dx+sy*dz)/d,y:h*.5-f*(dy*cp-fd*sp)/d}}
    const feet=p(0),head=p(1.40),scale=(feet.y-head.y)/207,cx=(feet.x+head.x)*.5;
-   const visible=(mode==='live'||m.textureReady())&&feet.d>.55&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.64/207&&cx>w*.04&&cx<w*.96&&head.y>65&&head.y<lowerTop-65&&feet.y>110&&ahead(m,.7)&&ahead(m,1.4);
+   const visible=(mode==='live'||m.textureReady())&&feet.d>.55&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.64/207&&cx>w*.04&&cx<w*.96&&head.y>65&&head.y<lowerTop-65&&feet.y>110&&inSight(s,m)&&ahead(m,.7)&&ahead(m,1.4);
    m.visible=visible;m.el.hidden=!visible;if(!visible)continue;
    m.el.classList.toggle('gpu-character',mode==='live');
    const value='translate3d('+(cx-112*scale).toFixed(2)+'px,'+(feet.y-229*scale).toFixed(2)+'px,0) scale('+scale.toFixed(4)+')';
@@ -206,15 +205,15 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
     if(m.returning&&!m.lead.length){m.returning=false;m.lead=null}
     continue
    }
-   const cycle=m.elapsed<1.35?0:mod(m.elapsed-1.35+(m.t.id==='jiang'?0:1.0),8.4);
+   const cycle=m.elapsed<3.8?0:mod(m.elapsed-3.8+(m.t.id==='jiang'?0:1.0),8.4);
    const near=cam&&Math.hypot(cam.s.x-m.x,cam.s.z-m.z)<1.65;
-   const want=moving&&!near&&m.elapsed>=1.35&&cycle<6.5;
+   const want=moving&&!near&&m.elapsed>=3.8&&cycle<6.5;
    const target=want?m.t.speed:0;
    m.velocity+=(target-m.velocity)*(1-Math.exp(-dt*5));
    if(!moving)m.velocity=0;
    m.blend=Math.min(1,m.velocity/Math.max(.01,m.t.speed));
    const walking=m.velocity>.035;
-   if(walking&&r.total){m.distance=(m.distance+dt*m.velocity)%r.total;m.phase=(m.phase+dt*m.velocity/.52)%1}
+   if(walking&&r.total){m.distance=(m.distance+dt*m.velocity)%r.total;m.phase=(m.phase+dt*m.velocity/.71)%1}
    let rest=m.distance,k=0;while(k<r.lens.length-1&&rest>r.lens[k])rest-=r.lens[k++];
    const a=r.pts[k],b=r.pts[(k+1)%r.pts.length],t=rest/Math.max(.001,r.lens[k]),dx=b[0]-a[0],dz=b[1]-a[1];
    m.x=a[0]+t*dx;m.z=a[1]+t*dz;

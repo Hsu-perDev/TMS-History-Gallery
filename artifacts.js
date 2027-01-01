@@ -1,9 +1,9 @@
-import {prepareScene} from './start-view.js?v=focus12'
+import {prepareScene} from './start-view.js?v=heritage13'
 import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=focus12'
+import {setupGuide} from './guide.js?v=heritage13'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=focus12';
+import {makePanorama} from './collection-panorama.js?v=heritage13';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -11,9 +11,7 @@ const room=$('#space'),pins=$('#pins'),dialog=$('#objectDialog'),stage=$('#objec
 const picture=(id,kind)=>'objects/'+id+'-'+kind+'.webp';
 const poster=$('#poster'),spin=$('#spin'),modelCanvas=$('#objectCanvas');
 let viewed=new Set();try{viewed=new Set(JSON.parse(localStorage.getItem('tms-objects-1')||'[]'))}catch{}
-const labels=['藤椅','算術課本','學生手冊','橄欖球衣','紀念銀杯','校徽浮雕','冬季制服','球隊徽章','女籃錦旗'];
-const cases=artifacts.map((a,i)=>({x:i<4?-4.15:i<8?4.15:0,z:i<4?-6.15+3.35*i:i<8?-6.15+3.35*(i-4):-8.1,yaw:i<4?-P/2:i<8?P/2:0,a}));
-const nodes=[{id:'entry',name:'器物與時光',label:'入口',x:0,z:8.15,yaw:0,pitch:0},...cases.map((c,i)=>({id:c.a.id,name:labels[i],label:labels[i],x:c.x-Math.sin(c.yaw)*2.85,z:c.z+Math.cos(c.yaw)*2.85,yaw:c.yaw,pitch:0}))];
+import {cases,nodes,free,inSight} from './layout.js?v=heritage13'
 let current=0,desired=0,state={x:0,y:1.68,z:8.15,yaw:0,pitch:0,zoom:1,fov:P/3},ready=false,loadSeq=0,showPins=true,frame=0,finish=0,statusTimer=0,idlePrefetch=0,viewTimer=0;
 let width=0,height=0,paintedState=null,textureReady=false;
 let objIndex=-1,angle=.26,tilt=.22,zoom=1,viewerRenderer,viewerWorld,viewerLive=false,viewerFailed=false,photoMode=false,atlasReady=false,atlasVersion=0,photoIndex=0,auto=0,viewerRAF=0,enginePromise=null,engine=null,liveGeneration=0;
@@ -24,18 +22,12 @@ function say(message){text('status',message);$('#status').classList.add('on');cl
 const loading=$('#loadingRoom');
 let preparing=true,live=null,walking=false,liveCanvas=document.createElement('canvas'),liveFast=false,assist=false,anchorLoading=false,lastDraw=0
 liveCanvas.id='walkScene';liveCanvas.hidden=true;room.prepend(liveCanvas)
-function free(x,z){
- if(Math.abs(x)>5.29||Math.abs(z)>9.23)return false
- if(Math.abs(x)<.99&&[3.75,-2.5].some(v=>Math.abs(z-v)<1.32))return false
- if(Math.abs(x+2.05)<.88&&Math.abs(z-8.55)<.49)return false
- return !cases.some((c,i)=>Math.abs(x-c.x)<(i===8?1.52:1.09)&&Math.abs(z-c.z)<(i===8?1.09:1.52))
-}
 function stride(x,z){
  if(assist&&anchorLoading)return;
  if(free(x,state.z))state.x=x
  if(free(state.x,z))state.z=z
  if(assist){if(anchorLoading||!ready)return;let best=current,distance=Math.hypot(nodes[current].x-state.x,nodes[current].z-state.z);nodes.forEach((n,i)=>{const d=Math.hypot(n.x-state.x,n.z-state.z);if(d+.7<distance){best=i;distance=d}});if(best!==current)go(best,false,true);return}
- let best=0,distance=3.45
+ let best=0,distance=3.85
  cases.forEach((c,i)=>{const dx=c.x-state.x,dz=c.z-state.z,d=Math.hypot(dx,dz)
  if(d<distance&&dx*Math.sin(state.yaw)-dz*Math.cos(state.yaw)>d*.55){best=i+1;distance=d}})
  if(current!==best){desired=current=best;updateHeading(current)}
@@ -48,7 +40,7 @@ liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()
 async function bootWalk(){
  try{
   live=await prepareScene(async()=>{
-   const {walkRoom}=await import('./walk-room.js?v=focus12')
+   const {walkRoom}=await import('./walk-room.js?v=heritage13')
    return walkRoom(liveCanvas)
   })
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
@@ -67,15 +59,15 @@ function painted(quality,pose,pw,ph){
  room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
  guide.view(pose,width,height,true,assist?'assist':'still');projectPins(pose);
 }
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{ultraWidth:7680,hdWidth:6144,depthUrl:'guide/collection-depth8.bin',onDepth:d=>guide.setDepth(d)});
-const guide=setupGuide({area:room,kind:'collection',current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{urls:(i,tier)=>'objects/heritage-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:6144,depthUrl:'guide/heritage-depth.bin',onDepth:d=>guide.setDepth(d)});
+const guide=setupGuide({area:room,kind:'collection',inSight,current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
- const n=nodes[i],el=b('',`<div><img src="objects/thumb-${n.id}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
+ const n=nodes[i],el=b('',`<div><img src="objects/heritage-thumb-${i}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
  el.ariaLabel=i===0?'回到典藏室入口':'前往'+artifacts[i-1].name+'展櫃';el.title=el.ariaLabel;strip.append(el);railButtons.push(el);
 }
 for(let i=0;i<N;i++){
  const a=artifacts[i],c=cases[i];
- let mb=b('map-case',a.label,()=>{$('#mapDialog').close();go(i+1)});mb.style.left=(i===8?50:i<4?19:81)+'%';mb.style.top=(i===8?9:24+(i%4)*19)+'%';mapPins.append(mb);mapButtons.push(mb);
+ let mb=b('map-case',a.label,()=>{$('#mapDialog').close();go(i+1)});mb.style.left=(i===8?50:i<4?19:81)+'%';mb.style.top=(50+c.z*5)+'%';mapPins.append(mb);mapButtons.push(mb);
  let card=b('index-card',`<img src="${picture(a.id,'poster')}" alt="" loading="lazy" decoding="async"><span class="card-text"><small>${a.cat} · ${a.date}</small><strong>${a.name}</strong></span>`,()=>{$('#indexDialog').close();go(i+1);openObject(i)});indexGrid.append(card);indexButtons.push(card);
  let hb=b('pin'+(viewed.has(a.id)?' read':''),`<i></i><span>${a.name}</span>`,e=>{e.stopPropagation();openObject(i)});hb.ariaLabel='查看'+a.name;hb.title=a.name;hb.hidden=true;pins.append(hb);hotspots.push(hb);
 }
@@ -101,10 +93,10 @@ function projectPins(pose=paintedState||state){
  const lower=$('#lower').getBoundingClientRect().top,blockedRects=[...document.querySelectorAll('#guideDock,header')].map(el=>el.getBoundingClientRect());
  const order=cases.map((c,i)=>({c,i,dist:Math.hypot(c.x-pose.x,c.z-pose.z)})).sort((a,b)=>a.dist-b.dist);
  for(const {c,i,dist} of order){
-   const el=hotspots[i],x=c.x-pose.x,y=1.86-pose.y,z=c.z-pose.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
+   const el=hotspots[i],x=c.x-pose.x,y=(i===8?1.24:1.11)-pose.y,z=c.z-pose.z,fd=sy*x-cy*z,depth=fd*cp+y*sp,sx=width*.5+f*(cy*x+sy*z)/depth,yy=height*.5-f*(y*cp-fd*sp)/depth;
    const front=(c.x-pose.x)*Math.sin(c.yaw)+(pose.z-c.z)*Math.cos(c.yaw); // cases face the centre aisle
    const blocked=blockedRects.some(r=>{return sx>r.left-20&&sx<r.right+20&&yy>r.top-20&&yy<r.bottom+20});
-   const ok=ready&&!blocked&&showPins&&depth>.30&&dist<12.9&&front>0&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
+   const ok=ready&&!blocked&&showPins&&depth>.30&&dist<12.9&&front>0&&inSight(pose,c)&&sx>23&&sx<width-23&&yy>76&&yy<lower-22&&!occupied.some(([xx,y])=>Math.hypot(sx-xx,yy-y)<54);
    el.hidden=!ok;if(!ok)continue;
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
@@ -144,9 +136,9 @@ function direction(x,y){const state=paintedState||getState();const u=(2*x-width)
 function getState(){return state}
 function pick(x,y){const state=paintedState||getState();
  const d=direction(x,y);let best=-1,near=1e6;
- for(let i=0;i<cases.length;i++){const c=cases[i],sx=i<8?.77:1.24,sz=i<8?1.24:.77;
+ for(let i=0;i<cases.length;i++){const c=cases[i],sx=i<8?.78:2.05,sz=i<8?1.25:1.23;
   let a=0,b=1e6;
-  for(const [v,dir,lo,hi] of [[state.x,d.x,c.x-sx,c.x+sx],[state.y,d.y,0,2.99],[state.z,d.z,c.z-sz,c.z+sz]]){
+  for(const [v,dir,lo,hi] of [[state.x,d.x,c.x-sx,c.x+sx],[state.y,d.y,0,i<8?2.87:2.52],[state.z,d.z,c.z-sz,c.z+sz]]){
    if(Math.abs(dir)<1e-7){if(v<lo||v>hi){a=1e6;b=-1}continue}
    let f=(lo-v)/dir,g=(hi-v)/dir;a=Math.max(a,Math.min(f,g));b=Math.min(b,Math.max(f,g));
   }
@@ -334,5 +326,5 @@ stage.addEventListener('wheel',e=>{if(!photoMode){e.preventDefault();setModelZoo
 stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','0'].includes(k))return;e.preventDefault();stopAuto();if(k==='ArrowLeft')rotate(-TAU/12);else if(k==='ArrowRight')rotate(TAU/12);else if(k==='+'||k==='=')setModelZoom(zoom*1.2);else if(k==='-')setModelZoom(zoom/1.2);else if(k==='0')$('#resetView').click();else{tilt=clamp(tilt+(k==='ArrowUp'?.15:-.15),-.75,1.25);requestModel()}});
 
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true);bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=focus12'
+import {setupExplore,record} from './explore.js?v=heritage13'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

@@ -1,11 +1,11 @@
-import {prepareScene} from './start-view.js?v=focus12'
+import {prepareScene} from './start-view.js?v=heritage13'
 import {controls} from './walk.js?v=walk102'
-import {setupGuide} from './guide.js?v=focus12'
+import {setupGuide} from './guide.js?v=heritage13'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=atlas11'
-import {makePanorama} from './collection-panorama.js?v=focus12'
-import {setupPanels} from './panels.js?v=focus12'
-import {setupCinema} from './cinema.js?v=focus12'
+import {makePanorama} from './collection-panorama.js?v=heritage13'
+import {setupPanels} from './panels.js?v=heritage13'
+import {setupCinema} from './cinema.js?v=heritage13'
 
 const $=q=>document.querySelector(q)
 const area=$('#space'),canvas=$('#view'),pinBox=$('#pins'),pop=$('#popup'), strip=$('#strip')
@@ -252,7 +252,7 @@ async function switchLive(){
  try{
    if(!renderer){
      renderer=await prepareScene(async()=>{
-      const {realScene}=await import('./renderer.js?v=focus12')
+      const {realScene}=await import('./renderer.js?v=heritage13')
       return realScene(canvas,data,$('#historyFilm'))
      })
    }
@@ -423,5 +423,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=focus12'
+import {setupExplore,record} from './explore.js?v=heritage13'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

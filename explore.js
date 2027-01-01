@@ -54,13 +54,13 @@ export function setupExplore({collection=false,current,go,state,guide,stations,l
    tile('mini','location','即時小地圖',map.hidden?'開啟定位與方向':'收起小地圖')+'</div>'+
    '<div class="exp-links">'+button('plan','展區地圖')+button('catalog',collection?'文物圖錄':'館藏圖錄')+
    button('room',collection?'返回主展館':'文物典藏室')+(!collection?button('film','校史影片')+button('live',$('#liveMode').title):'')+
-   button('vr','VR 參觀')+button('full','全螢幕')+button('help','操作說明')+'<a href="index.html?v=focus12">回館外</a></div>',null)
+   button('vr','VR 參觀')+button('full','全螢幕')+button('help','操作說明')+'<a href="index.html?v=heritage13">回館外</a></div>',null)
   Object.assign(actions,{guide:teachers,time:()=>timeline(0),compare:()=>compare(0),passport,puzzle:()=>quiz(nextQuiz()),plan:()=>shortcut(primary),catalog:()=>shortcut(index),room:()=>location.href=(collection?'hall':'artifacts')+'.html?v=atlas11',film:()=>shortcut('#filmShortcut'),live:()=>shortcut('#liveMode'),help:()=>shortcut(collection?'#openHelp':'[data-action="help"]'),full:()=>shortcut('#full'),vr,mini:()=>{
    map.hidden=!map.hidden;leave();if(!map.hidden){paintMap();say('箭頭是你，金色為已訪，江、蘇為老師。點地圖選展區。')}
   }})
  }
  function visit(i){
-  if(collection)location.href='hall.html?v=focus12#hall-'+i
+  if(collection)location.href='hall.html?v=heritage13#hall-'+i
   else{leave();go(i)}
  }
  function timeline(i){
@@ -105,7 +105,7 @@ export function setupExplore({collection=false,current,go,state,guide,stations,l
  }
  function showStop(i){
   stop=i;go(i);const n=stations[i],side=leader?1:-1
-  const destination=collection?(i===0?[side*1.75,5.85]:i===9?[side*1.7,-6.55]:[Math.sign(n.x)*2.78,n.z+(n.z>3?-1:1)]):[[side*1.3,3.45],[-2.8,-4.56],[2.8,-4.56],[-2.8,2.45],[2.8,2.45],[side*1.35,4.25]][i]
+  const destination=collection?(i===0?[side*1.75,5.85]:i===9?[side*1.68,2.36]:[Math.sign(n.x)*2.78,n.z+(n.z>3?-1:1)]):[[side*1.3,3.45],[-2.8,-4.56],[2.8,-4.56],[-2.8,2.45],[2.8,2.45],[side*1.35,4.25]][i]
   guide.lead(leader,destination,legal);map.hidden=false
   const item=collection?artifacts[i-1]:halls[i],title=item?.title||item?.name||'文物典藏室',intro=item?.intro||item?.story||'向左右兩側看看，選擇一個展櫃，從器物認識校史。'
   tour.hidden=false;tour.innerHTML=button('ask',names[leader]+' · '+title)+button('voice','朗讀')+button('next',i===stations.length-1?'完成':'下一站 →')+button('end','×')
@@ -118,13 +118,13 @@ export function setupExplore({collection=false,current,go,state,guide,stations,l
   const sx=24,sz=collection?17:22,x=v=>160+v*sx,z=v=>190+v*sz
   ctx.fillStyle='#142f2bed';ctx.fillRect(0,0,320,380);ctx.strokeStyle='#ac9569';ctx.lineWidth=2;ctx.strokeRect(16,14,288,352)
   ctx.fillStyle='#ffffff25'
-  if(collection){for(const p of [-2.5,3.75])ctx.fillRect(x(-1),z(p-1.32),48,45)}
+  if(collection){ctx.fillRect(x(-2.05),z(-.68),98,42)}
   else ctx.fillRect(x(-2.22),z(-.92),107,59)
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 21px sans-serif'
   function dot(px,pz,color,s){
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(px),z(pz),16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#132e28';ctx.fillText(s,x(px),z(pz))
   }
-  stations.forEach((p,i)=>dot(collection&&i&&i<9?Math.sign(p.x)*4.5:p.x,collection&&i===9?-8.3:p.z,(collection?data.cases:data.stamps).includes(i)?'#efc27d':'#c4d1cd',i+1))
+  stations.forEach((p,i)=>dot(collection&&i&&i<9?Math.sign(p.x)*4.62:p.x,collection&&i===9?.55:p.z,(collection?data.cases:data.stamps).includes(i)?'#efc27d':'#c4d1cd',i+1))
   guide.sprite().forEach((p,i)=>dot(p.x,p.z,i?'#e3ece5':'#b8cef3',i?'蘇':'江'))
   ctx.save();ctx.translate(x(state.x),z(state.z));ctx.rotate(state.yaw);ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(14,14);ctx.lineTo(0,9);ctx.lineTo(-14,14);ctx.closePath();ctx.fillStyle='#f4704f';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke();ctx.restore()
  }

@@ -16,7 +16,7 @@ for(const key of ['jiang','su']){
   a.apply({visible:true,x:0,z:0,phase:i/12,blend:.9})
   const bounds=new THREE.Box3().setFromObject(a.root)
   assert(bounds.max.y>1.2&&bounds.max.y<1.8)
-  assert(a.root.children[0].children[0].children[0].scale.x>1.1)
+  assert(a.root.children[0].children[0].children[0].scale.toArray().every(s=>Math.abs(s-1)<1e-5))
  }
  console.log(key,'12 poses ok')
 }
