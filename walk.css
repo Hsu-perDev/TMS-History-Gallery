@@ -9,3 +9,9 @@
 #space[data-view=walk] #walkScene{position:absolute;inset:0;width:100%;height:100%;opacity:1;pointer-events:none}
 #space[data-view=walk] #view,#space[data-view=walk] #pano{display:none}
 #space .museum-guide-actor.gpu-character .guide-sprite{pointer-events:auto}
+
+/* The mesh is projected independently; its transparent hit area still accepts clicks. */
+#space .museum-guide-actor.gpu-character .guide-sprite{pointer-events:auto}
+#space .museum-guide-actor.gpu-character.mesh-missing .guide-sprite,#space .museum-guide-actor.gpu-character.mesh-missing .guide-shadow{opacity:1;pointer-events:auto}
+@media(pointer:fine){#walkPad{width:84px;bottom:max(132px,calc(16vh + env(safe-area-inset-bottom)));opacity:.74}}
+

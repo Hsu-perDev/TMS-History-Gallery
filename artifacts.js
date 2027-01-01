@@ -1,8 +1,8 @@
-import {controls} from './walk.js?v=walk9'
-import {setupGuide} from './guide.js?v=walk91'
+import {controls} from './walk.js?v=walk10'
+import {setupGuide} from './guide.js?v=walk10'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=museum8';
+import {makePanorama} from './collection-panorama.js?v=walk10';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -21,7 +21,7 @@ const b=(className,html,fn)=>{let el=document.createElement('button');el.classNa
 const strip=$('#strip'),mapPins=$('#mapPins'),indexGrid=$('#indexGrid'),railButtons=[],mapButtons=[],hotspots=[],indexButtons=[];
 function say(message){text('status',message);$('#status').classList.add('on');clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').classList.remove('on'),2400)}
 const loading=$('#loadingRoom');
-let preparing=true,live=null,walking=false,liveCanvas=document.createElement('canvas'),liveFast=false
+let preparing=true,live=null,walking=false,liveCanvas=document.createElement('canvas'),liveFast=false,assist=false,anchorLoading=false,lastDraw=0
 liveCanvas.id='walkScene';liveCanvas.hidden=true;room.prepend(liveCanvas)
 function free(x,z){
  if(Math.abs(x)>5.29||Math.abs(z)>9.23)return false
@@ -30,42 +30,44 @@ function free(x,z){
  return !cases.some((c,i)=>Math.abs(x-c.x)<(i===8?1.52:1.09)&&Math.abs(z-c.z)<(i===8?1.09:1.52))
 }
 function stride(x,z){
+ if(assist&&anchorLoading)return;
  if(free(x,state.z))state.x=x
  if(free(state.x,z))state.z=z
+ if(assist){if(anchorLoading||!ready)return;let best=current,distance=Math.hypot(nodes[current].x-state.x,nodes[current].z-state.z);nodes.forEach((n,i)=>{const d=Math.hypot(n.x-state.x,n.z-state.z);if(d+.7<distance){best=i;distance=d}});if(best!==current)go(best,false,true);return}
  let best=0,distance=3.45
  cases.forEach((c,i)=>{const dx=c.x-state.x,dz=c.z-state.z,d=Math.hypot(dx,dz)
  if(d<distance&&dx*Math.sin(state.yaw)-dz*Math.cos(state.yaw)>d*.55){best=i+1;distance=d}})
  if(current!==best){desired=current=best;updateHeading(current)}
 }
-const setPad=controls(state,()=>walking&&ready,stride,draw,()=>{touched();clearTimeout(finish)})
+const setPad=controls(state,()=>walking&&ready||assist&&(ready||anchorLoading),stride,draw,()=>{touched();clearTimeout(finish)})
 function fallback(){
- preparing=false;walking=false;live=null;liveCanvas.hidden=true;setPad(false);room.dataset.view='ready';if(!textureReady&&!room.classList.contains('waiting'))go(desired,true);say('即時 3D 無法啟用，已切換為全景模式')
+ preparing=false;walking=false;assist=true;room.dataset.assist='true';live=null;liveCanvas.hidden=true;setPad(true,true);room.dataset.view='ready';if(!textureReady&&!room.classList.contains('waiting'))go(desired,true,true);else if(textureReady)draw(false);say('已啟用深度全景走動；仍可使用 WASD 或搖桿移動')
 }
 liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
 async function bootWalk(){
  try{
-  const {walkRoom}=await import('./walk-room.js?v=walk9')
+  const {walkRoom}=await import('./walk-room.js?v=walk10')
   live=await walkRoom(liveCanvas)
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
   if(!ready){current=desired;resetState(current)}
-  preparing=false;textureReady=false;walking=ready=true;liveCanvas.hidden=false;loading.hidden=true
+  preparing=false;assist=false;room.dataset.assist='false';textureReady=false;walking=ready=true;liveCanvas.hidden=false;loading.hidden=true
   room.classList.remove('waiting','load-failed');room.dataset.sharp='false';room.dataset.view='walk';room.dataset.quality='3d';room.dataset.painted='true'
   setPad(true);draw()
- }catch{fallback()}
+ }catch(e){console.warn('Collection 3D unavailable:',e);fallback()}
 }
-setInterval(()=>{if(walking&&!document.hidden&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
+setInterval(()=>{if(walking&&!document.hidden&&performance.now()-lastDraw>48&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
 
 const nativeSupported=()=>width>0&&height>0&&width/height>=.92&&width/height<=1.777;
-function nativePose(pose){const n=nodes[current];return nativeSupported()&&stillReady&&Math.abs(mod(pose.yaw-n.yaw+P,TAU)-P)<.0001&&Math.abs(pose.pitch-n.pitch)<.0001&&Math.abs(pose.zoom-1)<.001}
+function nativePose(pose){const n=nodes[current];return nativeSupported()&&stillReady&&Math.hypot(pose.x-n.x,pose.z-n.z)<.025&&Math.abs(mod(pose.yaw-n.yaw+P,TAU)-P)<.0001&&Math.abs(pose.pitch-n.pitch)<.0001&&Math.abs(pose.zoom-1)<.001}
 function painted(quality,pose,pw,ph){
  if(!textureReady||pw!==width||ph!==height)return;
  if(nativePose(state)&&!nativePose(pose))pose={...state};
  paintedState={...pose};ready=true;room.dataset.painted='true';room.dataset.station=String(current);room.dataset.quality=quality;room.dataset.view='ready';
  const sharp=nativePose(pose);
  if(sharp&&pendingStill)room.style.backgroundImage='url("'+pendingStill+'")';room.dataset.sharp=String(sharp);room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
- guide.view(pose,width,height,true,'still');projectPins(pose);
+ guide.view(pose,width,height,true,assist?'assist':'still');projectPins(pose);
 }
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{ultraWidth:7680,hdWidth:6144,upgradeDelay:420});
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{ultraWidth:7680,hdWidth:6144,upgradeDelay:650,depthUrl:'guide/collection-depth8.bin'});
 function ensureStill(i,seq){
  // Portrait-mode phones do not waste resources on a photo that will be
  // cropped out; their high-resolution view is projected directly.
@@ -116,12 +118,13 @@ function projectPins(pose=paintedState||state){
    occupied.push([sx,yy]);el.style.setProperty('--x',sx+'px');el.style.setProperty('--y',yy+'px');el.style.setProperty('--offset',(clamp(sx,100,width-100)-sx)+'px');
  }
 }
+function assistPose(){const n=nodes[current],ax=n.x,ay=1.68,az=n.z,dx=state.x-ax,dy=state.y-ay,dz=state.z-az,k=Math.min(1,2.6/Math.max(.01,Math.hypot(dx,dy,dz)));return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az]}}
 function draw(fast=false){if(!width||!height)return;updateFov();if(walking){
- liveFast=fast;paintedState={...state};room.dataset.station=String(current)
+ lastDraw=performance.now();liveFast=fast;paintedState={...state};room.dataset.station=String(current)
  guide.view(state,width,height,true,'live');projectPins(state)
  try{live(state,width,height,fast,guide.sprite())}catch{fallback()}
  return
-}if(textureReady)try{if(!fast&&nativePose(state)&&ready)painted(pano.quality(),state,width,height);else pano.draw(state,width,height,fast)}catch{ready=false;textureReady=false;room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins();guide.view(state,width,height,false,'still')}}
+}if(textureReady)try{if(!fast&&nativePose(state)&&ready)painted(pano.quality(),state,width,height);else pano.draw(assist?assistPose():state,width,height,fast)}catch{ready=false;textureReady=false;room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins();guide.view(state,width,height,false,assist?'assist':'still')}}
 function refresh(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw(true);clearTimeout(finish);finish=setTimeout(()=>draw(false),125)})}
 function sizeRoom(){width=room.clientWidth;height=room.clientHeight;if(textureReady)ensureStill(current,loadSeq);draw()}
 if('ResizeObserver'in window)new ResizeObserver(sizeRoom).observe(room);else window.addEventListener('resize',sizeRoom);
@@ -129,21 +132,21 @@ function setZoom(n){state.zoom=clamp(n,.70,2.9);refresh()}
 function resetState(i){const n=nodes[i];Object.assign(state,{x:n.x,y:1.68,z:n.z,yaw:n.yaw,pitch:n.pitch,zoom:1});updateFov()}
 function stopPrefetch(){if(idlePrefetch){clearTimeout(idlePrefetch);idlePrefetch=0}}
 function prefetchNext(i){stopPrefetch();if(navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;idlePrefetch=setTimeout(()=>{pano.prefetch(mod(i+1,nodes.length));idlePrefetch=0},800)}
-async function go(i,initial=false){
- const next=mod(i,nodes.length);desired=next;stopPrefetch();const seq=++loadSeq;
+async function go(i,initial=false,preserve=false){
+ const next=mod(i,nodes.length);desired=next;anchorLoading=true;stopPrefetch();const seq=++loadSeq;
  if(!initial)touched();
- updateHeading(next);if(walking){current=next;resetState(next);draw();return}ready=false;textureReady=false;stillReady=false;pendingStill='';stillRequested=-1;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,'still');
+ updateHeading(next);if(walking){anchorLoading=false;current=next;resetState(next);draw();return}ready=false;textureReady=false;stillReady=false;pendingStill='';stillRequested=-1;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
  clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
  viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
  try{
   const loaded=await pano.load(next,()=>seq===loadSeq);
   if(seq!==loadSeq||!loaded)return;
-  current=next;resetState(current);textureReady=true;
-  draw(false);ensureStill(current,seq);prefetchNext(current);
+  current=next;anchorLoading=false;if(!preserve)resetState(current);textureReady=true;
+  draw(false);if(!preserve)ensureStill(current,seq);prefetchNext(current);
  }catch{
   if(seq!==loadSeq)return;
-  ready=false;textureReady=false;current=next;resetState(current);clearTimeout(viewTimer);room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;
+  ready=false;textureReady=false;anchorLoading=false;current=next;if(!preserve)resetState(current);clearTimeout(viewTimer);room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;
  }
 }
 function direction(x,y){const state=paintedState||getState();const u=(2*x-width)/height*Math.tan(state.fov/2),v=(1-2*y/height)*Math.tan(state.fov/2),f=Math.cos(state.pitch)-v*Math.sin(state.pitch);return {x:f*Math.sin(state.yaw)+u*Math.cos(state.yaw),y:Math.sin(state.pitch)+v*Math.cos(state.pitch),z:-f*Math.cos(state.yaw)+u*Math.sin(state.yaw)}}
@@ -160,7 +163,7 @@ function pick(x,y){const state=paintedState||getState();
  }
  return best;
 }
-function ground(x,y){if(walking)return null;const state=paintedState||getState();
+function ground(x,y){if(walking||assist)return null;const state=paintedState||getState();
  const d=direction(x,y);if(d.y>-.12)return null;
  const t=-state.y/d.y,xx=state.x+d.x*t,zz=state.z+d.z*t;
  if(Math.abs(xx)>3.05||zz<-8.4||zz>9)return null;
@@ -222,9 +225,9 @@ function walk(t){let dt=Math.min(.05,(t-keyThen)/1000);keyThen=t;if(!keys.size||
 window.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select'))return;let k=e.key.toLowerCase();
  if(/^[0-9]$/.test(k)){go(Number(k));return}
- if(k==='m'){$('#mapDialog').showModal();return}if(k==='c'){$('#indexDialog').showModal();return}if(k==='r'){$('#reset').click();return}
+ if(k==='f'){guide.interactNearest();return}if(k==='m'){$('#mapDialog').showModal();return}if(k==='c'){$('#indexDialog').showModal();return}if(k==='r'){$('#reset').click();return}
  if(k==='+'||k==='='){setZoom(state.zoom*1.12);return}if(k==='-'){setZoom(state.zoom/1.12);return}
- if(walking||preparing)return; if(['w','a','s','d'].includes(k)){e.preventDefault();if(!e.repeat)go(desired+('wd'.includes(k)?1:-1));return}
+ if(walking||assist||preparing)return; if(['w','a','s','d'].includes(k)){e.preventDefault();if(!e.repeat)go(desired+('wd'.includes(k)?1:-1));return}
  if(k.startsWith('arrow')){e.preventDefault();touched();keys.add(k);if(!keyFrame){keyThen=performance.now();keyFrame=requestAnimationFrame(walk)}}
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));

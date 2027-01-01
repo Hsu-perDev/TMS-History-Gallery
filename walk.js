@@ -10,11 +10,11 @@ export function controls(s,enabled,move,draw,start){
   frame=0
   if(!enabled()||document.querySelector('dialog[open]'))clear()
   if(!keys.size&&id===null){draw(false);return}
-  const dt=Math.min(.075,(t-last)/1000);last=t
+  const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t
   const held=(a,b)=>Number(keys.has(a)||keys.has(b))
   s.yaw+=(held('e')-held('q'))*dt*1.6
   const f=held('w','arrowup')-held('s','arrowdown')-y,r=held('d','arrowright')-held('a','arrowleft')+x
-  const step=2.45*dt/Math.max(1,Math.hypot(f,r)),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw)
+  const step=1.85*dt/Math.max(1,Math.hypot(f,r)),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw)
   move(s.x+step*(cos*r+sin*f),s.z+step*(sin*r-cos*f))
   draw(true);frame=requestAnimationFrame(tick)
  }
@@ -31,10 +31,10 @@ export function controls(s,enabled,move,draw,start){
  pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{if(id===e.pointerId)release()}
  addEventListener('keydown',e=>{
   const k=e.key.toLowerCase()
-  if(!enabled()||!valid.includes(k)||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,[contenteditable]'))return
+  if(!enabled()||!valid.includes(k)||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea,[contenteditable]'))return
   e.preventDefault();e.stopImmediatePropagation();keys.add(k);run()
  },true)
  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  addEventListener('blur',clear);document.addEventListener('visibilitychange',clear)
- return on=>{clear();pad.hidden=!on;document.querySelector('#tip span:last-child').textContent=on?(matchMedia('(pointer:coarse)').matches?'左側搖桿移動':'WASD 或方向鍵移動'):'全景模式 · 縮圖換站'}
+ return (on,approx=false)=>{clear();pad.hidden=!on;document.querySelector('#tip span:last-child').textContent=on?(matchMedia('(pointer:coarse)').matches?'左側搖桿移動':'WASD 移動 · Q/E 轉向 · F 對話')+(approx?'（深度全景）':''):'全景模式 · 縮圖換站'}
 }

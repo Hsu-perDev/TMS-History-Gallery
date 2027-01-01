@@ -25,8 +25,9 @@ const TEACHERS=[
 const portrait=t=>'guide/'+t.id+'-museum7.webp',atlas=t=>'guide/'+t.id+'-museum7-walk.webp';
 const mod=(v,n)=>(v%n+n)%n;
 function rectangle(x,z,w,d){return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]}
-function pathFor(kind,i,j){
+function pathFor(kind,i,j,continuous=false){
  const side=j===0?-1:1;
+ if(continuous){if(kind==='hall')return [[side*1.45,2.35],[side*2.85,2.35],[side*2.95,-4.85],[side*2.35,-5.15],[side*1.35,-4.75],[side*2.75,-3.0],[side*2.85,3.25],[side*1.35,4.3]];return [[side*1.35,5.5],[side*2.35,5.1],[side*2.45,-6.7],[side*1.35,-6.7],[side*1.45,1.65],[side*1.6,4.65]];}
  if(kind==='hall'){
   // Longer rounded loops follow the accessible aisles and the front of the
   // tower pedestal. No path enters the pedestal's collision rectangle.
@@ -71,10 +72,11 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  fetch(kind==='hall'?'guide/hall-depth.bin':'guide/collection-depth8.bin',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>depth=new Uint16Array(b)).catch(()=>{});
  function setZone(i){
-  if(cam?.mode==='live')i=0;
+  const continuous=cam?.mode==='live'||cam?.mode==='assist';
+  if(continuous)i=100;
   if(i===zone)return;zone=i;
   actors.forEach((m,j)=>{
-   m.route=rounded(pathFor(kind,i,j));m.distance=m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
+   m.route=rounded(pathFor(kind,i,j,continuous));m.distance=continuous?0:m.route.total*(j===0?.12:.135);m.phase=m.t.start;m.elapsed=0;m.velocity=0;m.blend=0;m.row=0;m.x=m.route.pts[0][0];m.z=m.route.pts[0][1];m.yaw=cam?Math.atan2(cam.s.x-m.x,cam.s.z-m.z):0;
   })
  }
  function append(role,s){
@@ -136,9 +138,9 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';answer(q)});
  function ahead(p,y){
   if(!cam||!depth||cam.mode==='live')return true;
-  const s=cam.s,dx=p.x-s.x,dy=y-s.y,dz=p.z-s.z,d=Math.hypot(dx,dy,dz);
+  const s=cam.s,ref=s.reference||[s.x,s.y,s.z],dx=p.x-ref[0],dy=y-ref[1],dz=p.z-ref[2],d=Math.hypot(dx,dy,dz);
   const u=mod(.5+Math.atan2(dx,-dz)/TAU,1),v=.5-Math.atan2(dy,Math.hypot(dx,dz))/PI;
-  const n=(zone*192+Math.min(191,Math.max(0,Math.floor(v*192))))*384+Math.floor(u*384);
+  const n=((cam.mode==='assist'?current():zone)*192+Math.min(191,Math.max(0,Math.floor(v*192))))*384+Math.floor(u*384);
   return (depth[n]||65535)/1024>d-.20
  }
  function project(){
@@ -148,7 +150,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const dx=m.x-s.x,dz=m.z-s.z,fd=sy*dx-cy*dz;
    function p(y){const dy=y-s.y,d=fd*cp+dy*sp;return {d,x:w*.5+f*(cy*dx+sy*dz)/d,y:h*.5-f*(dy*cp-fd*sp)/d}}
    const feet=p(0),head=p(1.40),scale=(feet.y-head.y)/207,cx=(feet.x+head.x)*.5;
-   const visible=m.textureReady()&&feet.d>.80&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.55/207&&cx>w*.04&&cx<w*.96&&head.y>70&&feet.y<lowerTop+2&&feet.y>110&&ahead(m,.7)&&ahead(m,1.4);
+   const visible=(mode==='live'||m.textureReady())&&feet.d>.55&&head.d>.60&&Number.isFinite(scale)&&scale>.15&&scale<h*.82/207&&cx>w*.04&&cx<w*.96&&head.y>65&&head.y<lowerTop-65&&feet.y>110&&ahead(m,.7)&&ahead(m,1.4);
    m.visible=visible;m.el.hidden=!visible;if(!visible)continue;
    m.el.classList.toggle('gpu-character',mode==='live');
    const value='translate3d('+(cx-112*scale).toFixed(2)+'px,'+(feet.y-229*scale).toFixed(2)+'px,0) scale('+scale.toFixed(4)+')';
@@ -156,6 +158,7 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
    const frame=m.col+'/'+m.row;
    if(frame!==m.lastFrame){m.sprite.style.backgroundPosition=(m.col/11*100)+'% '+(m.row/12*100)+'%';m.lastFrame=frame}
    m.el.style.zIndex=feet.d>3?'1':'2';
+   const near=Math.hypot(dx,dz)<2.5;const name=m.el.querySelector('.guide-name');const label=m.t.name+(near?' · F 對話':'');if(name.textContent!==label)name.textContent=label;
   }
  }
  let lastDialogCheck=0;
@@ -169,13 +172,14 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
   for(const m of actors){
    const r=m.route;if(moving)m.elapsed+=dt;
    const cycle=m.elapsed<1.35?0:mod(m.elapsed-1.35+(m.t.id==='jiang'?0:1.0),8.4);
-   const want=moving&&m.elapsed>=1.35&&cycle<6.5;
+   const near=cam&&Math.hypot(cam.s.x-m.x,cam.s.z-m.z)<1.65;
+   const want=moving&&!near&&m.elapsed>=1.35&&cycle<6.5;
    const target=want?m.t.speed:0;
    m.velocity+=(target-m.velocity)*(1-Math.exp(-dt*5));
    if(!moving)m.velocity=0;
    m.blend=Math.min(1,m.velocity/Math.max(.01,m.t.speed));
    const walking=m.velocity>.035;
-   if(walking&&r.total){m.distance=(m.distance+dt*m.velocity)%r.total;m.phase=(m.phase+dt*(m.t.id==='jiang'?.98:.90)*m.blend)%1}
+   if(walking&&r.total){m.distance=(m.distance+dt*m.velocity)%r.total;m.phase=(m.phase+dt*m.velocity/.52)%1}
    let rest=m.distance,k=0;while(k<r.lens.length-1&&rest>r.lens[k])rest-=r.lens[k++];
    const a=r.pts[k],b=r.pts[(k+1)%r.pts.length],t=rest/Math.max(.001,r.lens[k]),dx=b[0]-a[0],dz=b[1]-a[1];
    m.x=a[0]+t*dx;m.z=a[1]+t*dz;
@@ -190,5 +194,5 @@ export function setupGuide({area,kind='hall',current,go,beforeOpen=()=>{},afterC
  }
  setZone(current());raf=requestAnimationFrame(walk);
  addEventListener('pagehide',e=>{if(!e.persisted){disposed=true;cancelAnimationFrame(raf)}});
- return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,close:()=>dialog.close()};
+ return {view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,interactNearest(){if(!cam?.ready)return;const candidates=actors.map((m,i)=>({i,d:Math.hypot(cam.s.x-m.x,cam.s.z-m.z),visible:m.visible})).filter(m=>m.visible&&m.d<=3.0).sort((a,b)=>a.d-b.d);if(candidates.length)open(candidates[0].i);else dock.querySelector('button')?.focus({preventScroll:true})},close:()=>dialog.close()};
 }

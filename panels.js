@@ -77,7 +77,7 @@ export function setupPanels({pop,refs,read,seen,say,go,state,mode,current}){
  function help(){
   render('help',`<div class="content">${heading('VISITOR GUIDE','參觀說明')}
    <h3>環視與移動</h3>
-   <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'?'左側搖桿、方向鍵或 WASD 移動，Q 和 E 轉向。':'這台裝置目前使用全景模式，點選地板可移到附近的觀景點，或用下方縮圖切換六個定點。'}按 R 回到目前展區的起點。</p>
+   <p>按住畫面左右或上下拖曳，用滾輪或雙指縮放。${mode()==='live'||mode()==='assist'?'左側搖桿、方向鍵或 WASD 自由移動，Q / E 轉向，靠近老師按 F 對話。'+(mode()==='assist'?'目前為深度全景近似走動，部分遮擋與視差可能不精確。':''):'畫面載入後可使用鍵盤或搖桿走動。'}按 R 回到目前展區的起點。</p>
    <h3>尋找展品</h3>
    <p>點選發光圓點、相框或展櫃閱讀故事。序廳綠色展牆可播放一分鐘校史影片，點選放大按鈕可使用完整播放器（鍵盤 V 也能開啟）。再點一下照片就能放大，拖曳查看細節。點下方縮圖或按數字鍵 1 至 6 切換展區。</p>
    <div class="actions"><a class="btn artifact-link" href="artifacts.html?v=walk9">進入文物典藏室</a><button class="btn dark" id="here">繼續參觀</button><button class="btn" id="plan">${icon('map')}展區地圖</button></div>

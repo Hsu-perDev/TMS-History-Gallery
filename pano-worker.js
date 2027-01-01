@@ -1,8 +1,9 @@
-import {projectFrame} from './pano-core.js?v=museum8';
-let token=0,active=null,loaders=[],out,ctx,frame;
+import {projectFrame} from './pano-core.js?v=walk10';
+let token=0,active=null,loaders=[],out,ctx,frame,depth=null;
 self.onmessage=async e=>{
  const v=e.data;
- if(v.type==='begin'){token=v.token;for(const a of loaders)a.abort();loaders=[];active=null;return}
+ if(v.type==='begin'){token=v.token;for(const a of loaders)a.abort();loaders=[];active=null;depth=null;return}
+ if(v.type==='depth'){if(v.token===token)depth=new Uint16Array(v.depth);return}
  if(v.type==='load'){
   const controller=new AbortController();loaders.push(controller);const timeout=setTimeout(()=>controller.abort(),14000);
   try{
@@ -21,7 +22,7 @@ self.onmessage=async e=>{
   if(v.token!==token||!active){self.postMessage({type:'skipped',token:v.token,serial:v.serial});return}
   const {W,H,w,h,s,fast,serial}=v,start=performance.now();
   if(!out||out.width!==W||out.height!==H){out=new OffscreenCanvas(W,H);ctx=out.getContext('2d',{alpha:false});frame=ctx.createImageData(W,H)}
-  projectFrame(active.pixels,active.sw,active.sh,frame,W,H,s,fast);ctx.putImageData(frame,0,0);
+  projectFrame(active.pixels,active.sw,active.sh,frame,W,H,s,fast,depth);ctx.putImageData(frame,0,0);
   const bitmap=out.transferToImageBitmap();self.postMessage({type:'frame',token:v.token,serial,bitmap,tier:active.tier,s,w,h,fast,ms:performance.now()-start},[bitmap])
  }
 };

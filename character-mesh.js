@@ -3,7 +3,7 @@
 import * as T from './vendor/three.module.min.js';
 export async function loadTeacherMesh(id){
  const res=await fetch('guide/'+id+'-mesh8.bin');if(!res.ok)throw Error('Guide mesh unavailable');
- const b=await res.arrayBuffer(),n=new DataView(b).getUint32(0,true);
+ const b=await res.arrayBuffer(),view=new DataView(b),n=view.getUint32(0,true);if(n<2||n>b.byteLength-4)throw Error('Invalid guide mesh header');
  const data=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));
  const start=4+n,root=new T.Group(),blender=new T.Group();
  blender.rotation.x=-Math.PI/2;blender.scale.setScalar(.716);root.add(blender);
@@ -13,8 +13,8 @@ export async function loadTeacherMesh(id){
  }
  const materials=data.materials.map(m=>new T.MeshStandardMaterial({color:new T.Color().setRGB(...m.color),roughness:m.roughness,metalness:m.metalness,side:T.DoubleSide}));
  for(const entry of data.meshes){
-  const position=Float32Array.from(new Int16Array(b,start+entry.p,entry.count*3),v=>v/8192);
-  const normal=new Int8Array(b,start+entry.n,entry.count*3),index=new Uint32Array(b,start+entry.i,entry.indexCount);
+  const position=Float32Array.from({length:entry.count*3},(_,i)=>view.getInt16(start+entry.p+i*2,true)/8192);
+  const normal=new Int8Array(b,start+entry.n,entry.count*3),index=Uint32Array.from({length:entry.indexCount},(_,i)=>view.getUint32(start+entry.i+i*4,true));
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(position,3));g.setAttribute('normal',new T.BufferAttribute(normal,3,true));g.setIndex(new T.BufferAttribute(index,1));g.computeBoundingSphere();
   const mesh=new T.Mesh(g,materials[entry.material]);joints[entry.parent].add(mesh)
  }
@@ -33,4 +33,18 @@ export async function loadTeacherMesh(id){
   }
  }
  root.visible=false;return {root,apply};
+}
+
+// A failed mesh must never prevent entering an otherwise valid 3D gallery.
+export async function loadGuideActor(id){
+ try{return await loadTeacherMesh(id)}catch(e){
+  console.warn('Guide mesh fallback:',id,e);
+  try{
+   const texture=await new T.TextureLoader().loadAsync('guide/'+id+'-museum7-walk.webp');
+   texture.colorSpace=T.SRGBColorSpace;texture.repeat.set(1/12,1/13);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
+   const root=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.06,toneMapped:false}));
+   root.scale.set(1.4*224/207,1.4*248/207,1);root.center.set(.5,(248-229)/248);root.visible=false;
+   return {root,apply(a){root.visible=!!a?.visible;if(root.visible){root.position.set(a.x,0,a.z);texture.offset.set(a.col/12,1-(a.row+1)/13)}}};
+  }catch(err){console.warn('Guide texture fallback:',id,err);const root=new T.Group();return {root,missing:true,apply(){}}}
+ }
 }

@@ -1,9 +1,9 @@
-import {controls} from './walk.js?v=walk9'
-import {setupGuide} from './guide.js?v=walk91'
+import {controls} from './walk.js?v=walk10'
+import {setupGuide} from './guide.js?v=walk10'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js'
-import {makePanorama} from './collection-panorama.js?v=museum8'
-import {setupPanels} from './panels.js?v=walk9'
+import {makePanorama} from './collection-panorama.js?v=walk10'
+import {setupPanels} from './panels.js?v=walk10'
 import {setupCinema} from './cinema.js?v=museum8'
 
 const $=q=>document.querySelector(q)
@@ -24,7 +24,7 @@ const [data,refs]=await Promise.all(['room/scene.json','sources.json'].map(fetch
 const {hits,stations}=data
 let w=area.clientWidth,h=area.clientHeight,current=0,mode='loading',renderer,stamp=0,frame=0,finish=0,timer,showPins=true,active=false
 const state={x:0,y:2,z:6,yaw:0,pitch:0,fov:1,zoom:1}
-let paintedState=null,textureReady=false,frameReady=false,loadingTimer=0;
+let paintedState=null,textureReady=false,frameReady=false,loadingTimer=0,assist=false,anchorLoading=false,lastDraw=0;
 const loading=$('#hallLoading');
 const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&textureReady)draw(false)},(quality,pose,pw,ph)=>{
  if(mode!=='still'||!textureReady||pw!==w||ph!==h)return;
@@ -32,7 +32,7 @@ const pano=makePanorama($('#panoGpu'),$('#pano'),()=>{if(mode==='still'&&texture
  area.dataset.view='still';area.dataset.quality=quality;area.dataset.painted='true';area.dataset.station=String(current);
  area.classList.remove('waiting','load-failed');clearTimeout(loadingTimer);loading.hidden=true;
  projectPins(pose);
-},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum8',hdWidth:7680,upgradeDelay:280})
+},{urls:(i,tier)=>'panos/'+(tier==='preview'?'preview':tier==='hd'?'view-hd-':'view')+i+'.webp?v=museum8',hdWidth:7680,upgradeDelay:500,depthUrl:'guide/hall-depth.bin'})
 const seen=new Set()
 try{for(const k of JSON.parse(localStorage.getItem('tms-seen-1')||'[]'))if(keyIndex(k)>=0)seen.add(k)}catch{}
 const say=text=>{
@@ -44,7 +44,7 @@ function read(key){
   try{localStorage.setItem('tms-seen-1',JSON.stringify([...seen]))}catch{}
   hits.find(h=>h.key===key)?.btn.classList.add('read')
 }
-const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>mode,current:()=>current})
+const ui=setupPanels({pop,refs,read,seen,say,go,state,mode:()=>assist&&mode==='still'?'assist':mode,current:()=>current})
 const guide=setupGuide({area,kind:'hall',current:()=>current,go,beforeOpen:()=>cinema.leave(),afterClose:()=>{if(current===0)cinema.allow()},canOpen:()=>!pop.open&&!cinema.isOpen()})
 pop.addEventListener('close',()=>{if(current===0)cinema.allow()})
 
@@ -73,7 +73,7 @@ hits.sort((a,b)=>(principal.includes(b.key)?1:0)-(principal.includes(a.key)?1:0)
 function projectPins(pose=mode==='live'?state:paintedState||state){
  const ready=(mode==='live'||mode==='still'&&frameReady)&&!area.classList.contains('waiting')&&!area.classList.contains('load-failed');
  if(!ready&&current===0&&!paintedState&&!area.classList.contains('load-failed'))cinema.preview(w,h);else cinema.render(pose,w,h,ready,current,mode);
- guide.view(pose,w,h,ready,mode);
+ guide.view(pose,w,h,ready,mode==='still'&&assist?'assist':mode);
  const portal=$('#collectionPortal');
  const sy0=Math.sin(pose.yaw),cy0=Math.cos(pose.yaw),sp0=Math.sin(pose.pitch),cp0=Math.cos(pose.pitch),f0=h*.5/Math.tan(pose.fov/2);
  const px=3.7-pose.x,py=2.32-pose.y,pz=-5.6-pose.z,fd0=sy0*px-cy0*pz,dp=fd0*cp0+py*sp0;
@@ -124,10 +124,10 @@ function draw(fast=false){
  if(!(w>0&&h>0))return;
  updateFov();
  if(mode==='live'){
-   try{projectPins(state);renderer(state,w,h,fast,guide.sprite())}
-   catch(err){mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true);return}
+   lastDraw=performance.now();try{projectPins(state);renderer(state,w,h,fast,guide.sprite())}
+   catch(err){console.warn('Hall render unavailable:',err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true);return}
  }else if(mode==='still'&&textureReady){
-   try{pano.draw(state,w,h,fast)}catch{frameReady=false;textureReady=false;area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins()}
+   try{pano.draw(assist?assistPose():state,w,h,fast)}catch{frameReady=false;textureReady=false;area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='畫面繪製失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
 }
 function refresh(){
@@ -146,7 +146,7 @@ function zoom(amount){
 function touched(){$('#tip').classList.add('gone');$('#ground').hidden=true}
 function resetPosition(i){
  let [x,y,z,yaw,pitch]=stations[i]
- return {x,y,z,yaw:yaw*rads,pitch,zoom:1}
+ return {x,y:mode==='live'?1.68:y,z,yaw:yaw*rads,pitch,zoom:1}
 }
 function cancelTravel(){
  stamp++;active=false;area.classList.remove('moving')
@@ -160,10 +160,23 @@ function legal(x,z){
  if(z<-6.08&&Math.abs(Math.abs(x)-2.95)<.81)return false
  return true
 }
+function assistPose(){
+ const [ax,ay,az]=stations[current],dx=state.x-ax,dy=state.y-ay,dz=state.z-az;
+ const k=Math.min(1,2.6/Math.max(.01,Math.hypot(dx,dy,dz)));
+ return {...state,x:ax+dx*k,y:ay+dy*k,z:az+dz*k,offset:[dx*k,dy*k,dz*k],reference:[ax,ay,az]};
+}
+function closestStation(){
+ let best=current,distance=Math.hypot(state.x-stations[current][0],state.z-stations[current][2]);
+ stations.forEach(([x,,z],i)=>{const d=Math.hypot(state.x-x,state.z-z);if(d+.75<distance){best=i;distance=d}});
+ return best;
+}
 function move(x,z){
+ if(assist&&anchorLoading)return;
  if(legal(x,z)){state.x=x;state.z=z}
  else if(legal(x,state.z))state.x=x
  else if(legal(state.x,z))state.z=z
+ if(assist&&!liveLoading&&!anchorLoading&&mode==='still'&&frameReady){const next=closestStation();if(next!==current)go(next,false,true)}
+ if(mode==='live'){const next=closestStation();if(next!==current){current=next;updateHeading();area.dataset.station=String(current);if(current===0)cinema.allow();else cinema.leave()}}
 }
 function smoothTo(target,ms=780){
  cancelTravel()
@@ -197,7 +210,7 @@ function smoothTo(target,ms=780){
  requestAnimationFrame(travel)
 }
 let loadSeq=0
-async function go(i,initial=false){
+async function go(i,initial=false,preserve=false){
  if(pop.open)pop.close()
  if(((i%6)+6)%6!==0)cinema.leave();else cinema.allow()
  if(!initial)touched()
@@ -205,41 +218,41 @@ async function go(i,initial=false){
  current=((i%6)+6)%6
  updateHeading()
  let here=current,seq=++loadSeq
- let target=resetPosition(current)
- if(mode==='live'&&!initial){smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
- if(mode==='live'){Object.assign(state,target);draw();return}
+ let target=resetPosition(current);anchorLoading=true
+ if(mode==='live'&&!initial){anchorLoading=false;smoothTo(target,Math.min(1250,440+Math.hypot(target.x-state.x,target.z-state.z)*89));return}
+ if(mode==='live'){anchorLoading=false;Object.assign(state,target);draw();return}
  textureReady=false;frameReady=false;clearTimeout(finish);clearTimeout(loadingTimer);
  area.classList.add('waiting');area.classList.remove('load-failed');delete area.dataset.painted;area.dataset.quality='loading';
- Object.assign(state,target);projectPins();loading.hidden=true;
+ if(!preserve)Object.assign(state,target);projectPins();loading.hidden=true;
  loading.querySelector('span').textContent='正在載入 '+halls[here].title;loading.querySelector('button').hidden=true;
  loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},220);
  try{
    const loaded=await pano.load(here,()=>seq===loadSeq&&mode!=='live');
    if(mode==='live'||seq!==loadSeq||!loaded)return;
-   mode='still';textureReady=true;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
+   mode='still';textureReady=true;anchorLoading=false;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
  }catch{
-   if(mode!=='live'&&seq===loadSeq){mode='still';textureReady=false;frameReady=false;clearTimeout(loadingTimer);area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;projectPins()}
+   if(mode!=='live'&&seq===loadSeq){mode='still';anchorLoading=false;textureReady=false;frameReady=false;clearTimeout(loadingTimer);area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
 }
 let liveLoading=false;
 const liveButton=$('#liveMode');
 function syncLiveButton(){
- setPad(mode==='live');if(liveLoading)$('#tip span:last-child').textContent='正在準備自由走動';
+ area.dataset.assist=String(assist&&mode!=='live');setPad(mode==='live'||assist,assist&&mode!=='live');if(liveLoading)$('#tip span:last-child').textContent='正在準備自由走動';
  liveButton.disabled=liveLoading;liveButton.setAttribute('aria-pressed',String(mode==='live'));
- liveButton.title=liveButton.ariaLabel=liveLoading?'即時 3D 載入中':mode==='live'?'返回流暢全景':'啟用即時 3D 自由走動';
- liveButton.querySelector('span').textContent=liveLoading?'載入中…':mode==='live'?'流暢全景':'自由走動';
+ liveButton.title=liveButton.ariaLabel=liveLoading?'即時 3D 載入中':mode==='live'?'切換至深度全景走動':assist?'重試即時 3D':'啟用即時 3D 自由走動';
+ liveButton.querySelector('span').textContent=liveLoading?'載入中…':mode==='live'?'3D 走動':assist?'深度全景':'自由走動';
 }
 async function switchLive(){
  if(liveLoading)return;
- if(mode==='live'){mode='loading';area.removeAttribute('data-view');syncLiveButton();go(current,true);return}
+ if(mode==='live'){assist=true;mode='loading';area.removeAttribute('data-view');syncLiveButton();go(current,true,true);return}
  liveLoading=true;syncLiveButton();
  try{
    if(!renderer){
-     const {realScene}=await import('./renderer.js?v=museum8');
+     const {realScene}=await import('./renderer.js?v=walk10');
      renderer=await realScene(canvas,data,$('#historyFilm'))
    }
-   cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
- }catch(e){say('此裝置不支援即時 3D，已保留流暢全景模式');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true)}
+   cancelTravel();loadSeq++;clearTimeout(loadingTimer);loading.hidden=true;mode='live';state.y=1.68;assist=false;anchorLoading=false;frameReady=true;area.classList.remove('waiting','load-failed');area.dataset.view='live';area.dataset.painted='true';area.dataset.quality='3d';draw();
+ }catch(e){console.warn('Hall 3D unavailable:',e);assist=true;say('已啟用深度全景走動；仍可使用 WASD 或搖桿移動');if(mode!=='still'&&!area.classList.contains('waiting'))go(current,true,true);else if(textureReady)draw(false)}
  finally{liveLoading=false;syncLiveButton()}
 }
 liveButton.onclick=switchLive;
@@ -249,7 +262,7 @@ async function init(){
  // The instant entry image and video wall are visible while a lightweight view is decoded.
  go(current,true);await switchLive();
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true)})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)})
 loading.querySelector('button').onclick=()=>go(current,true);
 $('#home').onclick=()=>go(0)
 $('#reset').onclick=()=>go(current)
@@ -351,7 +364,7 @@ function end(e){
    if(hit){cinema.leave();touched();ui.detail(keyIndex(hit.key));return}
    const pos=ground(x,y)
    if(pos){touched();smoothTo({...state,...pos,y:1.77},720);return}
-   if(mode==='still'&&frameReady&&direction(x,y).y<-.12){
+   if(mode==='still'&&!assist&&frameReady&&direction(x,y).y<-.12){
      const d=direction(x,y),t=-state.y/d.y
      let options=stations.map(([xx,yy,zz],i)=>({i,d:Math.hypot(xx-state.x-t*d.x,zz-state.z-t*d.z)})).filter(o=>o.i!==current).sort((a,b)=>a.d-b.d)
      if(options.length)go(options[0].i)
@@ -380,6 +393,7 @@ window.addEventListener('keydown',e=>{
  if(pop.open||cinema.isOpen()||guide.isOpen()||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,video'))return
  let k=e.key.toLowerCase()
  if(/^[1-6]$/.test(k)){go(Number(k)-1);return}
+ if(k==='f'){guide.interactNearest();return}
  if(k==='m'){cinema.leave();ui.map();return}
  if(k==='c'){cinema.leave();ui.catalog();return}
  if(k==='r'){go(current);return}
@@ -388,14 +402,19 @@ window.addEventListener('keydown',e=>{
  if(k==='-'){zoom(state.zoom/1.12);return}
  if(!['arrowup','arrowdown','arrowright','arrowleft','w','a','s','d'].includes(k))return
  e.preventDefault();touched();cancelTravel()
- if(mode==='live'||liveLoading)return; if(k.length===1){if(!e.repeat)go(current+('wd'.includes(k)?1:-1));return}
+ if(mode==='live'||assist||liveLoading)return; if(k.length===1){if(!e.repeat)go(current+('wd'.includes(k)?1:-1));return}
  keys.add(k);if(!pressFrame){then=performance.now();pressFrame=requestAnimationFrame(walk)}
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
-const setPad=controls(state,()=>mode==='live'&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
- move(x,z);state.y+=(1.77-state.y)*.07
+const setPad=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameReady||anchorLoading))&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
+ move(x,z);state.y+=(1.68-state.y)*.035
 },draw,()=>{cancelTravel();touched();clearTimeout(finish)})
 init()
-setInterval(()=>{if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()){try{renderer(state,w,h,false,guide.sprite())}catch{mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true)}}},33)
+let idleLast=0;
+ function animate(t){
+  if(mode==='live'&&renderer&&!document.hidden&&!active&&!frame&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
 
