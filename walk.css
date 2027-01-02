@@ -8,9 +8,19 @@
 
 
 #lower{z-index:8} /* Guide actors stay behind navigation and control surfaces. */
-#crossing{position:absolute;inset:0;z-index:100;pointer-events:auto;display:grid;place-items:center;background:#142c25;color:#efdbb6;font:600 clamp(18px,2vw,26px)/1.6 var(--serif);letter-spacing:.18em;animation:cross-fade .23s ease-out both}
+/* Both pages use the same still from the receiving camera until it paints. */
+#crossing{position:absolute;inset:0;z-index:100;pointer-events:auto;animation:cross-fade .16s ease-out both}
+#crossing.to-collection,html[data-arrival=collection] #museum #entryCurtain{background:#352619 url(wing/collection-threshold-0.webp) center/cover no-repeat}
+#crossing.to-hall,html[data-arrival=hall] #museum #entryCurtain{background:#352619 url(wing/hall-threshold-0.webp) center/cover no-repeat}
+html[data-arrival] #museum #entryCurtain{justify-content:flex-end;padding-bottom:max(6vh,env(safe-area-inset-bottom));gap:0;transition:opacity .2s ease-out}
+html[data-arrival] #entryCurtain :is(img,strong){display:none}
+html[data-arrival] #entryCurtain span{font-size:14px;background:#132a21ea;padding:11px 20px;border-radius:5px;box-shadow:0 4px 20px #0003}
+html[data-arrival] #entryCurtain :is(span,i){animation:cross-fade .24s .48s both}
 @keyframes cross-fade{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){#crossing{animation:none}}
+@media(prefers-reduced-motion:reduce){
+ #crossing,html[data-arrival] #entryCurtain :is(span,i){animation:none}
+ html[data-arrival] #museum #entryCurtain{transition:none}
+}
 #museum .corridor-route{display:block;width:100%;margin-top:15px;padding:13px 14px;border-radius:5px;border:1px solid #b89d68;background:#1b3931;color:#f8e4b9;cursor:pointer;font:600 15px/1.5 var(--serif);letter-spacing:.055em}
 #museum .corridor-route:hover,#museum .corridor-route:focus-visible{background:#2e5246}
 

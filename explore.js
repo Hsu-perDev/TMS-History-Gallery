@@ -1,4 +1,4 @@
-import {halls,works} from './collection.js?v=atlas11'
+import {halls,works} from './collection.js?v=glide18'
 import {artifacts} from './objects-data.js'
 import {icon} from './icons.js'
 import {years,pairs,questions,speak} from './journey.js?v=atlas11'
@@ -21,7 +21,12 @@ export function setupExplore({collection=false,current,go,state,guide,stations,l
   }
  })
  reveal.observe($('#space'),{attributes:true,attributeFilter:['class','data-painted']})
- data.opens++;save()
+ function countVisit(){
+  Object.assign(data,stats())
+  data.opens++;save()
+ }
+ if(document.prerendering)document.addEventListener('prerenderingchange',countVisit,{once:true})
+ else countVisit()
  const modal=make('dialog','explorePanel'),trigger=document.createElement('button'),nav=$('header nav')
  const map=make('button','locator'),tour=make('div','tourBar'),area=$('#space')
  map.hidden=tour.hidden=true;map.ariaLabel='查看展區地圖';map.innerHTML='<canvas width="320" height="380"></canvas>'
@@ -54,13 +59,13 @@ export function setupExplore({collection=false,current,go,state,guide,stations,l
    tile('mini','location','即時小地圖',map.hidden?'開啟定位與方向':'收起小地圖')+'</div>'+
    '<div class="exp-links">'+button('plan','展區地圖')+button('catalog',collection?'文物圖錄':'館藏圖錄')+
    button('room',collection?'返回主展館':'文物典藏室')+(!collection?button('film','校史影片')+button('live',$('#liveMode').title):'')+
-   button('vr','VR 參觀')+button('full','全螢幕')+button('help','操作說明')+'<a href="index.html?v=arcade17">回館外</a></div>',null)
-  Object.assign(actions,{guide:teachers,time:()=>timeline(0),compare:()=>compare(0),passport,puzzle:()=>quiz(nextQuiz()),plan:()=>shortcut(primary),catalog:()=>shortcut(index),room:()=>location.href=(collection?'hall':'artifacts')+'.html?v=arcade17',film:()=>shortcut('#filmShortcut'),live:()=>shortcut('#liveMode'),help:()=>shortcut(collection?'#openHelp':'[data-action="help"]'),full:()=>shortcut('#full'),vr,mini:()=>{
+   button('vr','VR 參觀')+button('full','全螢幕')+button('help','操作說明')+'<a href="index.html?v=glide18">回館外</a></div>',null)
+  Object.assign(actions,{guide:teachers,time:()=>timeline(0),compare:()=>compare(0),passport,puzzle:()=>quiz(nextQuiz()),plan:()=>shortcut(primary),catalog:()=>shortcut(index),room:()=>location.href=(collection?'hall':'artifacts')+'.html?v=glide18',film:()=>shortcut('#filmShortcut'),live:()=>shortcut('#liveMode'),help:()=>shortcut(collection?'#openHelp':'[data-action="help"]'),full:()=>shortcut('#full'),vr,mini:()=>{
    map.hidden=!map.hidden;leave();if(!map.hidden){paintMap();say('箭頭是你，金色為已訪，江、蘇為老師。點地圖選展區。')}
   }})
  }
  function visit(i){
-  if(collection)location.href='hall.html?v=arcade17#hall-'+i
+  if(collection)location.href='hall.html?v=glide18#hall-'+i
   else{leave();go(i)}
  }
  function timeline(i){

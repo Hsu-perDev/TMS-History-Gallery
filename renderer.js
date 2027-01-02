@@ -63,7 +63,8 @@ export async function realScene(canvas,model,video,exhibit=null){
     }))
     return loaded.get(path)
  }
- const [bin,lmap,trees,tex,posterTex,people]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map((m,k)=>exhibit&&!exhibit.useMaterial(k)?null:texture(m.file))),video&&loader.loadAsync('media/film-poster.webp'),Promise.all(['jiang','su'].map(loadGuideActor))])
+ const [bin,lmap,trees,tex,posterTex,people]=await Promise.all([fetch('room/hall.bin').then(r=>{if(!r.ok)throw Error('Hall mesh unavailable');return r.arrayBuffer()}),texture('room/light.webp'),texture('room/trees.webp'),Promise.all(model.mats.map((m,k)=>exhibit&&!exhibit.useMaterial(k)?null:texture(m.file))),video&&loader.loadAsync('media/film-poster.webp'),Promise.all(['jiang','su'].map(loadGuideActor)),
+  buildPassage(room,texture,exhibit?-1:1),exhibit?.furnish(room,texture)])
  const raw=openBay(new Uint16Array(bin),exhibit?-1:1),data=exhibit?exhibit.shell(raw):raw
  const mirror=new T.WebGLRenderTarget(460,300,{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true})
  const viewport=new T.Vector2()
@@ -117,7 +118,7 @@ export async function realScene(canvas,model,video,exhibit=null){
  filmMat=new T.MeshBasicMaterial({map:posterTex,toneMapped:false,side:T.FrontSide});
  const film=new T.Mesh(new T.PlaneGeometry(4.84,2.7225),filmMat);film.position.set(0,4.475-2.7225/2,-7.503);room.add(film);
  }
- await Promise.all([buildPassage(room,texture,exhibit?-1:1),exhibit?.furnish(room,texture)])
+
  // Genuine animated meshes in free-walk mode; keep the existing sprite fallback
  // for devices that cannot allocate the extra geometry.
  const hemi=new T.HemisphereLight(0xfff3e0,0x998580,2.55);room.add(hemi);

@@ -1,9 +1,9 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage} from './walk.js?v=arcade17'
-import {setupGuide} from './guide.js?v=arcade17'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=glide18'
+import {setupGuide} from './guide.js?v=glide18'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=arcade16';
+import {makePanorama} from './collection-panorama.js?v=glide18';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -38,7 +38,8 @@ function stride(x,z){
  if(d<distance&&dx*Math.sin(state.yaw)-dz*Math.cos(state.yaw)>d*.55){best=i+1;distance=d}})
  if(current!==best){desired=current=best;updateHeading(current)}
 }
-const nav=navigation({state,link,legal:free,step:stride,draw,
+const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{urls:(i,tier)=>'wing/collection-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:6144,depthUrl:'wing/collection-depth.bin',onDepth:d=>guide.setDepth(d)});
+const nav=navigation({state,link,panorama:pano,legal:free,step:stride,draw,
  waiting:()=>assist&&(anchorLoading||!ready)&&!room.classList.contains('load-failed'),
  ready:()=>ready,start:()=>{touched();clearTimeout(finish)}})
 const setControls=controls(state,()=>walking&&ready||assist&&(ready||anchorLoading),stride,draw,()=>{nav.stop();touched();clearTimeout(finish)},id=>pointers.delete(id))
@@ -49,7 +50,7 @@ liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()
 async function bootWalk(){
  try{
   live=await prepareScene(async()=>{
-   const {walkRoom}=await import('./walk-room.js?v=arcade15')
+   const {walkRoom}=await import('./walk-room.js?v=glide18')
    return walkRoom(liveCanvas)
   })
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
@@ -68,7 +69,6 @@ function painted(quality,pose,pw,ph){
  room.classList.remove('waiting','load-failed');clearTimeout(viewTimer);loading.hidden=true;
  guide.view(pose,width,height,true,assist?'assist':'still');projectPins(pose);
 }
-const pano=makePanorama($('#view'),$('#pano'),()=>{if(textureReady)draw(false)},painted,{urls:(i,tier)=>'wing/collection-'+(tier==='hd'?'':'small-')+i+'.webp',hdWidth:6144,depthUrl:'wing/collection-depth.bin',onDepth:d=>guide.setDepth(d)});
 const guide=setupGuide({area:room,kind:'collection',inSight,current:()=>current,go,canOpen:()=>!Array.from(document.querySelectorAll('dialog')).some(d=>d.open)});
 for(let i=0;i<nodes.length;i++){
  const n=nodes[i],el=b('',`<div><img src="wing/collection-thumb-${i}.webp" alt="" ${i>4?'loading="lazy"':''} decoding="async"></div><span>${n.label}</span>`,()=>go(i));
@@ -153,10 +153,11 @@ async function go(i,initial=false,preserve=false){
  viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
  try{
   anchor=preserve?link.anchor(state,next):next
-  const [loaded]=await Promise.all([pano.load(anchor,()=>seq===loadSeq),guide.prepare()]);
+  void guide.prepare()
+   const loaded=await pano.load(anchor,()=>seq===loadSeq);
   if(seq!==loadSeq||!loaded)return;
   current=next;anchorLoading=false;if(!preserve)resetState(current);textureReady=true;
-  draw(false);prefetchNext(current);
+  draw(false);if(!nav.moving)prefetchNext(anchor>=link.base?link.base-1:current);
  }catch{
   if(seq!==loadSeq)return;
   ready=false;textureReady=false;anchorLoading=false;current=next;if(!preserve)resetState(current);clearTimeout(viewTimer);room.classList.remove('waiting');room.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;
@@ -353,5 +354,5 @@ stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['Arrow
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
 if(arrival&&initial<0)Object.assign(state,arrival,{pitch:-.19})
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=arcade17'
+import {setupExplore,record} from './explore.js?v=glide18'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

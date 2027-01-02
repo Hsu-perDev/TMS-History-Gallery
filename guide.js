@@ -1,5 +1,5 @@
 import {nearestWork,route,speak} from './journey.js?v=arcade16'
-import {halls,works} from './collection.js?v=atlas11';
+import {halls,works} from './collection.js?v=glide18';
 import {artifacts} from './objects-data.js';
 const PI=Math.PI,TAU=2*PI;
 const ROOT='https://tms.howard.taipei/history/';
@@ -103,7 +103,7 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=arcade17';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=arcade17#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=arcade17#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=glide18';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=glide18#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=glide18#hall-'+t.hall};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;

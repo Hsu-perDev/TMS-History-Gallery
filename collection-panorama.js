@@ -7,6 +7,7 @@ export function makePanorama(...args){
   draw(...params){instance?.draw(...params)},
   prefetch(i){instance?.prefetch(i)},
   mode(){return instance?.mode()||'idle'},
+  preferredTier(){return instance?.preferredTier()},
   quality(){return instance?.quality()}
  }
 }
@@ -148,6 +149,6 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(cpu.width!==W||cpu.height!==H){cpu.width=W;cpu.height=H;frame=null}
   frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth);ctx.putImageData(frame,0,0);onPaint?.(quality,{...s},w,h,fast)
  }
- function prefetch(i){if(saveData)return;fetch(urls(i,preferredTier()),{cache:'force-cache',priority:'low'}).catch(()=>{})}
- return {load,draw,prefetch,mode:()=>active,quality:()=>quality};
+ function prefetch(i){if(saveData||current===i)return;fetch(urls(i,preferredTier()),{cache:'force-cache',priority:'low'}).catch(()=>{})}
+ return {load,draw,prefetch,preferredTier,mode:()=>active,quality:()=>quality};
 }

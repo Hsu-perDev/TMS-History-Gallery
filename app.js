@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=arcade17'
-import {setupGuide} from './guide.js?v=arcade17'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide18'
+import {setupGuide} from './guide.js?v=glide18'
 import {icon} from './icons.js'
-import {works,halls,source} from './collection.js?v=atlas11'
-import {makePanorama} from './collection-panorama.js?v=arcade16'
-import {setupPanels} from './panels.js?v=arcade17'
+import {works,halls,source} from './collection.js?v=glide18'
+import {makePanorama} from './collection-panorama.js?v=glide18'
+import {setupPanels} from './panels.js?v=glide18'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -189,9 +189,10 @@ async function go(i,initial=false,preserve=false){
  loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},220);
  try{
    anchor=preserve?link.anchor(state,here):here
-   const [loaded]=await Promise.all([pano.load(anchor,()=>seq===loadSeq&&mode!=='live'),guide.prepare()]);
+   void guide.prepare()
+   const loaded=await pano.load(anchor,()=>seq===loadSeq&&mode!=='live');
    if(mode==='live'||seq!==loadSeq||!loaded)return;
-   mode='still';textureReady=true;anchorLoading=false;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq)pano.prefetch((here+1)%6)},850)
+   mode='still';textureReady=true;anchorLoading=false;draw(false);setTimeout(()=>{if(!liveLoading&&seq===loadSeq&&!nav.moving)pano.prefetch(anchor>=link.base?link.base:(here+1)%6)},850)
  }catch{
    if(mode!=='live'&&seq===loadSeq){mode='still';anchorLoading=false;textureReady=false;frameReady=false;clearTimeout(loadingTimer);area.classList.remove('waiting');area.classList.add('load-failed');loading.hidden=false;loading.querySelector('span').textContent='展區載入失敗';loading.querySelector('button').hidden=false;projectPins()}
  }
@@ -211,7 +212,7 @@ async function switchLive(){
  try{
    if(!renderer){
      renderer=await prepareScene(async()=>{
-      const {realScene}=await import('./renderer.js?v=arcade15')
+      const {realScene}=await import('./renderer.js?v=glide18')
       return realScene(canvas,data,$('#historyFilm'))
      })
    }
@@ -223,7 +224,7 @@ liveButton.onclick=switchLive;
 async function init(){
  const deep=/^#hall-([0-5])$/.exec(location.hash);if(deep)current=Number(deep[1]);
  Object.assign(state,arrival||resetPosition(current));updateFov();updateHeading();projectPins();
- $('#entryCurtain span').textContent='正在準備'+halls[current].title
+ $('#entryCurtain span').textContent=arrival?'正在進入校史主展館':'正在準備'+halls[current].title
  await switchLive()
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)})
@@ -368,7 +369,7 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>{keys.clear();pointers.clear();area.classList.remove('dragging')})
-const nav=navigation({state,link,legal:legal,step:move,draw,
+const nav=navigation({state,link,panorama:pano,legal:legal,step:move,draw,
  waiting:()=>(anchorLoading||assist&&!frameReady)&&!area.classList.contains('load-failed'),
  ready:()=>mode==='live'||frameReady,start:()=>{touched();clearTimeout(finish)}})
 const setControls=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(frameReady||anchorLoading))&&!pop.open&&!guide.isOpen()&&!cinema.isOpen(),(x,z)=>{
@@ -382,5 +383,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=arcade17'
+import {setupExplore,record} from './explore.js?v=glide18'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

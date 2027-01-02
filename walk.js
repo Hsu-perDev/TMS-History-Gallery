@@ -1,3 +1,4 @@
+import {prepareDoorway} from './threshold.js?v=glide18'
 import {route} from './journey.js?v=arcade16'
 
 // Shared by both galleries. The left third accepts an unmarked touch drag.
@@ -81,18 +82,19 @@ export function passage(collection){
   },
   target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
   crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
-  url:dest+'.html?v=arcade17&from='+(collection?'collection':'hall'),
+  url:dest+'.html?v=glide18&from='+(collection?'collection':'hall'),
   arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
  }
 }
 
 // The floor, shortcuts and the two passage signs use the same collision map.
 // Keep the travel clock stopped when the next panorama is being decoded.
-export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
- let token=0,leaving=false,moving=false,warmed=false
+export function navigation({state:s,link,legal,step,draw,waiting,ready,start,panorama}){
+ let token=0,leaving=false,moving=false,previousX
  const area=document.querySelector('#space')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const portal=document.querySelector('.space-portal')
+ const approach=prepareDoorway(link,area,panorama)
  // In depth mode the painted panorama may be offset from the actual visitor.
  // Cast from the visitor position in both rooms, using the displayed view ray.
  function floor(ray){
@@ -113,16 +115,17 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  function stop(){token++;moving=false;area.classList.remove('moving')}
  function check(){
   if(leaving)return true
-  if(!warmed&&link.side*s.x>3&&Math.abs(s.z)<2&&!navigator.connection?.saveData){
-   warmed=true
-   const hint=document.createElement('link');hint.rel='prefetch';hint.href=link.url;document.head.append(hint)
-  }
+  const outward=previousX!=null&&link.side*(s.x-previousX)>0
+  previousX=s.x
+  if(outward&&link.side*s.x>2.35&&Math.abs(s.z)<2.15)approach()
   if(!link.crossing(s))return false
   leaving=true;stop()
   const veil=document.createElement('div')
-  veil.id='crossing';veil.role='status';veil.textContent='前往'+link.name
+  veil.id='crossing';veil.role='status'
+  veil.className=link.side===1?'to-collection':'to-hall'
+  veil.ariaLabel='前往'+link.name
   document.querySelector('#museum').append(veil)
-  setTimeout(()=>location.assign(link.url),reduced?0:230)
+  location.assign(link.url)
   return true
  }
  addEventListener('pageshow',e=>{
@@ -133,6 +136,7 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
  function walkTo(target,arrive,via=false){
   if(leaving||!ready()||!legal(target.x,target.z))return
   stop();start()
+  if(via)approach()
   // Approach the centre of the bay before turning into the passage.
   const align=via&&(link.side*s.x<3.26||Math.abs(s.z)>.56)
   const to=align?[link.side*3.2,0]:[target.x,target.z]
@@ -147,22 +151,40 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
   if(Math.hypot(end[0]-to[0],end[1]-to[1])>.47)return
   if(path.length&&Math.hypot(end[0]-target.x,end[1]-target.z)<.025)path.pop()
   path.push([target.x,target.z])
+  let bend=0
+  if(align&&path.length>=2){
+   const [cx,cz]=path.at(-2),[px,pz]=path.at(-3)||[s.x,s.z]
+   const len=Math.hypot(px-cx,pz-cz),r=Math.min(.88,len*.48)
+   if(r>.12&&Math.abs(cx-to[0])<.001&&Math.abs(cz)<.001){
+    const curve=[]
+    for(let i=0;i<=10;i++){
+     const t=i/10,u=(1-t)**2*r/len
+     curve.push([cx+(px-cx)*u+link.side*r*t*t,cz+(pz-cz)*u])
+    }
+    if(curve.every(p=>legal(...p))){
+     bend=r
+     path.splice(path.length-2,1,...curve)
+    }
+   }
+  }
   const old={...s},id=token
   let total=0,x=s.x,z=s.z
   for(const p of path){total+=Math.hypot(p[0]-x,p[1]-z);[x,z]=p}
-  const corner=align?total-Math.abs(target.x-link.side*3.2):0
+  const corner=align?total-Math.abs(target.x-link.side*3.2)+bend*.16:0
   const turn=Math.atan2(Math.sin((target.yaw??s.yaw)-s.yaw),Math.cos((target.yaw??s.yaw)-s.yaw))
   let last=performance.now(),distance=0,elapsed=0
   moving=true;area.classList.add('moving')
   function tick(t){
    if(id!==token||leaving)return
    if(document.hidden||document.querySelector('dialog[open]')){stop();draw(false);return}
-   const dt=Math.min(.075,(t-last)/1000);last=t
+   // Low frame rates used to turn the corridor into slow motion. Retain
+   // short collision substeps and never make up time spent decoding views.
+   const dt=Math.min(via ? .24 : .15,Math.max(0,(t-last)/1000));last=t
    if(waiting()){requestAnimationFrame(tick);return}
    if(!ready()){stop();return}
    elapsed+=dt
-   let budget=reduced?100:dt*Math.min(via?3.35:5,Math.max(2.3,total/1.75))
-   while(path.length&&budget>0&&!waiting()){
+   let budget=reduced?100:dt*Math.min(via?4.1:5,Math.max(2.3,total/1.75))
+   while(path.length&&budget>.00001&&!waiting()){
     const dx=path[0][0]-s.x,dz=path[0][1]-s.z,len=Math.hypot(dx,dz)
     if(len<.012){path.shift();continue}
     const stride=Math.min(.06,budget,len),ox=s.x,oz=s.z
@@ -171,7 +193,7 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start}){
     if(Math.hypot(s.x-ox,s.z-oz)<.00001){stop();draw(false);return}
     budget-=stride;distance+=stride
    }
-   const k=reduced?1:via?Math.max(0,Math.min(1,(distance-corner+1.12)/1.66)):
+   const k=reduced?1:via?Math.max(0,Math.min(1,(distance-corner+1.62)/3.04)):
     Math.min(1,Math.max(distance/Math.max(.01,total),elapsed/1.6))
    const ease=k*k*(3-2*k)
    s.yaw=old.yaw+turn*ease

@@ -31,8 +31,11 @@ globalThis.matchMedia=()=>({matches:false})
 globalThis.requestAnimationFrame=fn=>frames.push(fn)
 globalThis.setInterval=noOp
 const mocks={
- 'walk-room.js':'export const walkRoom=()=>()=>{}',
- 'guide.js':'export const setupGuide=()=>({view(){},sprite(){}})',
+ 'walk-room.js':'export function walkRoom(){if(location.search.includes("fallback"))throw Error("No GPU");return ()=>{}}',
+ 'collection-panorama.js':`export function makePanorama(a,b,c,paint){
+  return {load:async()=>true,draw:(pose,w,h)=>paint('hd',pose,w,h),prefetch(){}}
+ }`,
+ 'guide.js':'export const setupGuide=()=>({view(){},sprite(){},prepare:()=>new Promise(()=>{})})',
  'explore.js':'export function setupExplore(){} export function record(){}'
 }
 registerHooks({load(url,ctx,next){
@@ -44,7 +47,7 @@ async function start(search){
  await import('../artifacts.js?test='+encodeURIComponent(search))
  const room=byId('space')
  for(let i=0;i<30&&!room.dataset.painted;i++)await new Promise(resolve=>setImmediate(resolve))
- assert.equal(room.dataset.view,'walk')
+ assert.equal(room.dataset.view,search.includes('fallback')?'ready':'walk')
  return room
 }
 function pointer(room,type,x,y,pointerType='mouse'){
@@ -90,3 +93,16 @@ pointer(redirected,'up',600,430)
 finish()
 assert.deepEqual(camera(redirected),pos)
 console.log('Second click redirects the walk and dragging only rotates the view')
+
+// The room must still accept input when the teacher sprites never decode.
+const fallback=await start('?from=hall&fallback=1')
+assert.equal(fallback.dataset.assist,'true')
+pointer(fallback,'down',480,454)
+pointer(fallback,'up',480,454)
+for(let i=0;i<220&&frames.length;i++){
+ onNextFrame()
+ await Promise.resolve()
+}
+assert.equal(frames.length,0)
+assert(Math.abs(camera(fallback)[0]-goal)<.002)
+console.log('First tap works during a stalled guide download in depth mode')

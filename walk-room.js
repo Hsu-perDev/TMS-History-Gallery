@@ -1,4 +1,4 @@
-import {realScene} from './renderer.js?v=arcade15'
+import {realScene} from './renderer.js?v=glide18'
 import {T,box,makeArtifact} from './museum-models.js'
 import {cases} from './layout.js?v=arcade15'
 

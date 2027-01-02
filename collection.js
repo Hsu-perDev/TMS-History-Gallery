@@ -70,7 +70,7 @@ export function applyRecords(items){
  }
 }
 export let publication=null
-if(typeof window!=='undefined'){
+async function loadPublication(){
  try{
   const r=await fetch('./published.json',{cache:'no-cache',signal:AbortSignal.timeout(5000)})
   if(!r.ok)throw Error('讀取發布檔失敗')
@@ -79,4 +79,11 @@ if(typeof window!=='undefined'){
   const items=manifest.items.map(validate)
   applyRecords(items);publication={...manifest,items}
  }catch(e){console.warn('暫用原始館藏',e)}
+}
+
+// In the collection room the exhibits come from objects-data. Keep current
+// hall metadata for the guide, without blocking the room on a manifest check.
+if(typeof window!=='undefined'){
+ if(document.body?.classList?.contains('collection-page'))void loadPublication()
+ else await loadPublication()
 }
