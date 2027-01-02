@@ -11,8 +11,8 @@ export function prepareDoorway(link,area,panorama){
   document.head.append(el)
  }
  function shared(){
-  if(hall)for(const url of ['artifacts.js?v=glide19','artifacts.css?v=arcade15','walk-room.js?v=glide18','museum-models.js','layout.js?v=arcade15'])hint(url)
-  else for(const url of ['app.js?v=glide19','panels.js?v=glide19','cinema.js?v=arcade15','sources.json'])hint(url)
+  if(hall)for(const url of ['artifacts.js?v=glide20','artifacts.css?v=arcade15','walk-room.js?v=glide18','museum-models.js','layout.js?v=arcade15'])hint(url)
+  else for(const url of ['app.js?v=glide20','panels.js?v=glide20','cinema.js?v=arcade15','sources.json'])hint(url)
  }
  function firstView(door){
   const mode=panorama?.mode?.()
@@ -38,9 +38,10 @@ export function prepareDoorway(link,area,panorama){
   hint('wing/'+room+'-threshold-0.webp')
   // Warm the two views *before* reaching the passage on panorama devices.
   if(panorama?.mode?.()&&panorama.mode()!=='idle'){
-   if(area.dataset?.station==='0')panorama.prefetch(4)
-   panorama.prefetch(link.base)
-   panorama.prefetch(link.base+1)
+   const views=[link.base,link.base+1]
+   if(area.dataset?.station==='0')views.unshift(4)
+   if(panorama.plan)panorama.plan(views)
+   else views.forEach(i=>panorama.prefetch(i))
   }
   // Only request an extra live scene on larger machines with enough memory.
   if((navigator.deviceMemory||0)>=8&&!matchMedia('(pointer:coarse)').matches&&

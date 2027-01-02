@@ -1,9 +1,9 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage} from './walk.js?v=glide19'
-import {setupGuide} from './guide.js?v=glide19'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=glide20'
+import {setupGuide} from './guide.js?v=glide20'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=glide19';
+import {makePanorama} from './collection-panorama.js?v=glide20';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -149,8 +149,8 @@ async function go(i,initial=false,preserve=false){
  // Only panorama requests can pause navigation. Initial 3D visits skip this branch.
  anchorLoading=true;ready=false;textureReady=false;clearTimeout(finish);room.dataset.sharp='false';room.dataset.quality='loading';room.classList.add('waiting');room.classList.remove('load-failed');delete room.dataset.painted;guide.view(state,width,height,false,assist?'assist':'still');
  hotspots.forEach(el=>el.hidden=true);$('#returnPortal').hidden=true;
- clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent='正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
- viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},220);
+ clearTimeout(viewTimer);loading.hidden=true;loading.querySelector('span').textContent=preserve?'正在準備展廳畫面…':'正在載入 '+nodes[next].name;loading.querySelector('button').hidden=true;
+ viewTimer=setTimeout(()=>{if(seq===loadSeq&&!ready)loading.hidden=false},preserve?900:220);
  try{
   anchor=preserve?link.anchor(state,next):next
   void guide.prepare()
@@ -354,5 +354,5 @@ stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['Arrow
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
 if(arrival&&initial<0)Object.assign(state,arrival,{pitch:-.19})
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=glide19'
+import {setupExplore,record} from './explore.js?v=glide20'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide19'
-import {setupGuide} from './guide.js?v=glide19'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide20'
+import {setupGuide} from './guide.js?v=glide20'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=glide18'
-import {makePanorama} from './collection-panorama.js?v=glide19'
-import {setupPanels} from './panels.js?v=glide19'
+import {makePanorama} from './collection-panorama.js?v=glide20'
+import {setupPanels} from './panels.js?v=glide20'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -185,8 +185,8 @@ async function go(i,initial=false,preserve=false){
  textureReady=false;frameReady=false;clearTimeout(finish);clearTimeout(loadingTimer);
  area.classList.add('waiting');area.classList.remove('load-failed');delete area.dataset.painted;area.dataset.quality='loading';
  if(!preserve)Object.assign(state,target);projectPins();loading.hidden=true;
- loading.querySelector('span').textContent='正在載入 '+halls[here].title;loading.querySelector('button').hidden=true;
- loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},220);
+ loading.querySelector('span').textContent=preserve?'正在準備展廳畫面…':'正在載入 '+halls[here].title;loading.querySelector('button').hidden=true;
+ loadingTimer=setTimeout(()=>{if(seq===loadSeq&&!frameReady)loading.hidden=false},preserve?900:220);
  try{
    anchor=preserve?link.anchor(state,here):here
    void guide.prepare()
@@ -383,5 +383,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=glide19'
+import {setupExplore,record} from './explore.js?v=glide20'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

@@ -25,6 +25,7 @@ export function makePanorama(...args){
   load(...params){instance??=createPanorama(...args);return instance.load(...params)},
   draw(...params){instance?.draw(...params)},
   prefetch(i){instance?.prefetch(i)},
+  plan(views){instance?.plan(views)},
   mode(){return instance?.mode()||'idle'},
   preferredTier(){return instance?.preferredTier()},
   quality(){return instance?.quality()}
@@ -45,7 +46,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=glide19',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=glide20',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
@@ -101,6 +102,20 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   gl.activeTexture(gl.TEXTURE0);gpu.hidden=false;cpu.hidden=true
  }catch{useWorker()}
  gpu.addEventListener('webglcontextlost',e=>{e.preventDefault();useWorker();if(current>=0)load(current,validNow).then(()=>onUpgrade?.()).catch(()=>{})});
+ // One decoded look-ahead at most. Small devices use the compressed cache.
+ let upcoming=[]
+ function warmNext(){
+  if(active!=='worker'||memory<8||mobile||!upcoming.length)return
+  const url=new URL(urls(upcoming[0],preferredTier()),location.href).href
+  worker.postMessage({type:'warm',url})
+ }
+ function plan(views){
+  if(saveData)return
+  upcoming=views.filter(i=>i!==current)
+  const decoding=active==='worker'&&memory>=8&&!mobile
+  upcoming.slice(decoding?1:0).forEach(prefetch)
+  warmNext()
+ }
  async function requestTier(i,tier,id){
   const url=new URL(urls(i,tier),location.href).href;
   if(active==='worker'){
@@ -139,7 +154,13 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   // used if all sharper assets fail, including on a data-saving connection.
   for(const tier of [...new Set([first,...(first==='ultra'?['hd']:[]),'standard','preview'])]){
    if(id!==seq||!valid())return false
-   try{await requestTier(i,tier,id);return id===seq&&valid()}
+   try{
+    await requestTier(i,tier,id)
+    if(id!==seq||!valid())return false
+    const next=upcoming.indexOf(i)
+    if(next>=0){upcoming.splice(0,next+1);warmNext()}
+    return true
+   }
    catch(error){if(tier==='preview')throw error}
   }
  }
@@ -172,5 +193,5 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   frame ||=ctx.createImageData(W,H);projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth);ctx.putImageData(frame,0,0);onPaint?.(quality,{...s},w,h,fast)
  }
  function prefetch(i){if(saveData||current===i)return;fetch(urls(i,preferredTier()),{cache:'force-cache',priority:'low'}).catch(()=>{})}
- return {load,draw,prefetch,preferredTier,mode:()=>active,quality:()=>quality};
+ return {load,draw,prefetch,plan,preferredTier,mode:()=>active,quality:()=>quality};
 }

@@ -27,3 +27,8 @@ html[data-arrival] #entryCurtain :is(span,i){animation:cross-fade .24s .48s both
 /* A short tap receipt, including on touchscreens where there is no hover. */
 #space .floor-tap{position:absolute;pointer-events:none;z-index:2;width:44px;height:17px;border:2px solid #ffe0a1;border-radius:50%;background:#efbd6840;box-shadow:0 1px 6px #28140099;animation:floor-tap .42s ease-out forwards}
 @keyframes floor-tap{from{transform:translate(-50%,-50%) scale(.72);opacity:1}to{transform:translate(-50%,-50%) scale(1.45);opacity:0}}
+
+/* Keep an unusually long loading hint out of the forward sight line. */
+#museum #space.moving.waiting~.scene-loading:not([hidden]){
+ top:72%;padding:8px 14px;font-size:13px;pointer-events:none
+}
