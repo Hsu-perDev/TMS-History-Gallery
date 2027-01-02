@@ -1,4 +1,4 @@
-import {projectFrame} from './pano-core.js?v=arcade16';
+import {projectFrame} from './pano-core.js?v=glide19';
 let token=0,active=null,loaders=[],out,ctx,frame,depth=null;
 self.onmessage=async e=>{
  const v=e.data;

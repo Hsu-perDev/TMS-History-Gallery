@@ -13,18 +13,23 @@ function angle(y,x){
 export function projectFrame(pixels,sw,sh,frame,W,H,s,fast,depth){
  const arr=new Uint32Array(frame.data.buffer),yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))
  const sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),f=2*Math.tan(s.fov/2)/H,rad=sw/TAU
- const shift=(depth||s.bounds)&&s.offset&&Math.hypot(...s.offset)>.01
+ const shift=(depth||s.bounds||s.plane)&&s.offset&&Math.hypot(...s.offset)>.01
  const [ox,oy,oz]=shift?s.offset:[0,0,0],sy=Math.sin(yaw),cy=Math.cos(yaw),o2=ox*ox+oy*oy+oz*oz
  const box=s.bounds
+ const planeDistance=s.plane-(ox*sy*cp+oy*sp-oz*cy*cp)
  const mask=0xff00ff
  let flat=0,dy=0,ff=0,tx=0,ty=0,r=0
  function ray(x){
   const u=(x+.5-W*.5)*f,hor=ff+u*u
-  if(shift&&box){
+  if(shift&&(box||s.plane)){
    const dx=flat*sy+u*cy,dz=-flat*cy+u*sy
-   const d=Math.min((box[0]-(dx>0?ox:-ox))/Math.max(1e-8,Math.abs(dx)),
+   let d=planeDistance
+   if(box&&(!s.plane||s.blend<1)){
+    const wall=Math.min((box[0]-(dx>0?ox:-ox))/Math.max(1e-8,Math.abs(dx)),
     ((dy>0?1.2:1.68)-(dy>0?oy:-oy))/Math.max(1e-8,Math.abs(dy)),
     (box[1]-(dz>0?oz:-oz))/Math.max(1e-8,Math.abs(dz)))
+    d=s.plane?wall+(planeDistance-wall)*s.blend:wall
+   }
    const X=ox+dx*d,Y=oy+dy*d,Z=oz+dz*d
    tx=sw*.5+angle(X,-Z)*rad-.5
    if(tx<0)tx+=sw;else if(tx>=sw)tx-=sw

@@ -1,5 +1,24 @@
 // Create the fallback GL context or worker only if this device needs it.
-import {projectFrame} from './pano-core.js?v=arcade16';
+import {projectFrame} from './pano-core.js?v=glide19';
+export function frameDistance(s,depth){
+ if(!s.plane||s.bounds||!depth)return s.plane
+ let sum=0,weight=0
+ // Sample fixed world directions. Weights vary continuously as the camera
+ // rotates. A single robust distance keeps straight frames and rails straight.
+ const cp=Math.cos(s.pitch),sp=Math.sin(s.pitch)
+ for(let j=6;j<192;j+=12){
+  const el=(.5-j/192)*Math.PI,h=Math.cos(el)
+  for(let i=6;i<384;i+=12){
+   const f=h*cp*Math.cos((i/384-.5)*Math.PI*2-s.yaw)+sp*Math.sin(el)
+   if(f<=.55)continue
+   const r=depth[j*384+i]/1024
+   if(r<=.25||r>=60)continue
+   const w=(f-.55)**2*h
+   sum+=Math.max(2.8,Math.min(6.5,f*r))*w;weight+=w
+  }
+ }
+ return weight?s.plane*.45+.55*sum/weight:s.plane
+}
 export function makePanorama(...args){
  let instance
  return {
@@ -26,7 +45,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=arcade16',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=glide19',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){
@@ -50,15 +69,17 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   if(!gl)throw Error('no WebGL');maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(maxTexture<2048)throw Error('texture size');
   program=gl.createProgram();
   const vert=shader(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
-  const frag=shader(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D photo;uniform vec2 res;uniform vec3 cam;uniform vec3 shift;uniform vec2 bounds;uniform sampler2D depthMap;uniform float hasDepth;
+  const frag=shader(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D photo;uniform vec2 res;uniform vec3 cam;uniform vec3 shift;uniform vec2 bounds;uniform vec2 plane;uniform sampler2D depthMap;uniform float hasDepth;
     void main(){float f=2.*tan(cam.z*.5)/res.y;vec2 uv=(gl_FragCoord.xy-res*.5)*f;float sy=sin(cam.x),cy=cos(cam.x),sp=sin(cam.y),cp=cos(cam.y);
     float forwardZ=cp-uv.y*sp,dy=sp+uv.y*cp,dx=forwardZ*sy+uv.x*cy,dz=forwardZ*cy-uv.x*sy;
     float u=fract(.5+atan(dx,dz)/6.28318530718);float v=clamp(.5-atan(dy,length(vec2(forwardZ,uv.x)))/3.14159265359,.0005,.9995);
-    if(bounds.x>0. && length(shift)>.01){
+    if((bounds.x>0.||plane.x>0.) && length(shift)>.01){
       vec3 ray=vec3(dx,dy,-dz);
       vec3 span=vec3(bounds.x,dy>0.?1.2:1.68,bounds.y);
       vec3 dist=(span-sign(ray)*shift)/max(abs(ray),vec3(.000001));
-      vec3 p=shift+ray*min(dist.x,min(dist.y,dist.z));
+      float travel=min(dist.x,min(dist.y,dist.z));
+      if(plane.x>0.)travel=mix(travel,plane.x-dot(shift,vec3(sy*cp,sp,-cy*cp)),plane.y);
+      vec3 p=shift+ray*travel;
       u=fract(.5+atan(p.x,-p.z)/6.28318530718);
       v=clamp(.5-atan(p.y,length(p.xz))/3.14159265359,.0005,.9995);
     }else if(hasDepth>.5 && length(shift)>.01){
@@ -72,7 +93,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
   tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);loc={bounds:gl.getUniformLocation(program,'bounds'),res:gl.getUniformLocation(program,'res'),cam:gl.getUniformLocation(program,'cam'),shift:gl.getUniformLocation(program,'shift'),hasDepth:gl.getUniformLocation(program,'hasDepth')};
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);loc={plane:gl.getUniformLocation(program,'plane'),bounds:gl.getUniformLocation(program,'bounds'),res:gl.getUniformLocation(program,'res'),cam:gl.getUniformLocation(program,'cam'),shift:gl.getUniformLocation(program,'shift'),hasDepth:gl.getUniformLocation(program,'hasDepth')};
   gl.uniform1i(gl.getUniformLocation(program,'photo'),0);gl.uniform1i(gl.getUniformLocation(program,'depthMap'),1);
   depthTex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depthTex);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,1,1,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,new Uint8Array([0,0]));
@@ -131,11 +152,12 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
  function sendDraw(v){if(!worker||!ready||v.token!==seq)return;workerInflight=true;worker.postMessage(v)}
  function draw(s,w,h,fast){
   if(!ready||!w||!h)return;
+  if(s.plane&&!s.bounds&&depth)s={...s,plane:frameDistance(s,depth)}
   const scale=active==='gpu'?Math.min(devicePixelRatio||1,2,Math.sqrt(3800000/(w*h))):Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)));
   const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
   if(active==='gpu'){
    if(gpu.width!==W||gpu.height!==H){gpu.width=W;gpu.height=H;gl.viewport(0,0,W,H)}
-   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.uniform2f(loc.bounds,...(s.bounds||[0,0]));gl.uniform3f(loc.shift,...(s.offset||[0,0,0]));gl.uniform1f(loc.hasDepth,depthLoaded?1:0);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
+   gl.useProgram(program);gl.uniform2f(loc.res,W,H);gl.uniform3f(loc.cam,s.yaw,s.pitch,s.fov);gl.uniform2f(loc.plane,s.plane||0,s.blend??1);gl.uniform2f(loc.bounds,...(s.bounds||[0,0]));gl.uniform3f(loc.shift,...(s.offset||[0,0,0]));gl.uniform1f(loc.hasDepth,depthLoaded?1:0);gl.drawArrays(gl.TRIANGLES,0,3);onPaint?.(quality,{...s},w,h,fast);return
   }
   // Do not spend another full frame on the identical last pointer-up pose.
   const key=[w,h,W,H,s.x,s.y,s.z,s.yaw,s.pitch,s.fov,...(s.offset||[])].join('/')

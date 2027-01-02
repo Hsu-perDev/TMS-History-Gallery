@@ -1,9 +1,9 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage} from './walk.js?v=glide18'
-import {setupGuide} from './guide.js?v=glide18'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=glide19'
+import {setupGuide} from './guide.js?v=glide19'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=glide18';
+import {makePanorama} from './collection-panorama.js?v=glide19';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -354,5 +354,5 @@ stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['Arrow
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
 if(arrival&&initial<0)Object.assign(state,arrival,{pitch:-.19})
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=glide18'
+import {setupExplore,record} from './explore.js?v=glide19'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

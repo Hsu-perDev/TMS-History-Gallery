@@ -1,4 +1,4 @@
-import {prepareDoorway} from './threshold.js?v=glide18'
+import {prepareDoorway} from './threshold.js?v=glide19'
 import {route} from './journey.js?v=arcade16'
 
 // Shared by both galleries. The left third accepts an unmarked touch drag.
@@ -82,7 +82,7 @@ export function passage(collection){
   },
   target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
   crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
-  url:dest+'.html?v=glide18&from='+(collection?'collection':'hall'),
+  url:dest+'.html?v=glide19&from='+(collection?'collection':'hall'),
   arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
  }
 }
@@ -213,15 +213,26 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start,pan
 // those planes so the woodwork stays straight as the viewpoint moves.
 export function assistedPose(s,link,anchor,station){
  const [ax,ay,az]=link.anchors[anchor-link.base]||station
- let dx=s.x-ax,dy=s.y-ay,dz=s.z-az,bounds=null
+ let dx=s.x-ax,dy=s.y-ay,dz=s.z-az,bounds=null,plane=0,blend=1
  if(anchor>=link.base){
   const inside=anchor===link.base+1
   bounds=inside?[4,.86]:[link.door-3.26,2.3]
+  // The narrow tunnel only surrounds rays facing *out* of the room.
+  // Ease into a single plane for the view through its inner doorway.
+  const facing=-link.side*Math.sin(s.yaw)*Math.cos(s.pitch)
+  if(facing>0){
+   const mix=Math.min(1,facing/.75)
+   blend=mix*mix*(3-2*mix)
+   plane=inside?4:1.9
+  }
   dz=Math.min(.54,Math.max(-.54,dz))
   dy=0
  }else{
   const k=Math.min(1,1.05/Math.max(.01,Math.hypot(dx,dy,dz)))
   dx*=k;dy*=k;dz*=k
+  // The near tower and distant frames share one photo. Reproject them
+  // together so a silhouette cannot pull the background through the model.
+  plane=anchor===0?5.4:3.6
  }
- return {...s,x:ax+dx,y:ay+dy,z:az+dz,offset:[dx,dy,dz],reference:[ax,ay,az],anchor,bounds}
+ return {...s,x:ax+dx,y:ay+dy,z:az+dz,offset:[dx,dy,dz],reference:[ax,ay,az],anchor,bounds,plane,blend}
 }

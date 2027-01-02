@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide18'
-import {setupGuide} from './guide.js?v=glide18'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide19'
+import {setupGuide} from './guide.js?v=glide19'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=glide18'
-import {makePanorama} from './collection-panorama.js?v=glide18'
-import {setupPanels} from './panels.js?v=glide18'
+import {makePanorama} from './collection-panorama.js?v=glide19'
+import {setupPanels} from './panels.js?v=glide19'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -383,5 +383,5 @@ let idleLast=0;
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=glide18'
+import {setupExplore,record} from './explore.js?v=glide19'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

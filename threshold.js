@@ -11,8 +11,8 @@ export function prepareDoorway(link,area,panorama){
   document.head.append(el)
  }
  function shared(){
-  if(hall)for(const url of ['artifacts.js?v=glide18','artifacts.css?v=arcade15','walk-room.js?v=glide18','museum-models.js','layout.js?v=arcade15'])hint(url)
-  else for(const url of ['app.js?v=glide18','panels.js?v=glide18','cinema.js?v=arcade15','sources.json'])hint(url)
+  if(hall)for(const url of ['artifacts.js?v=glide19','artifacts.css?v=arcade15','walk-room.js?v=glide18','museum-models.js','layout.js?v=arcade15'])hint(url)
+  else for(const url of ['app.js?v=glide19','panels.js?v=glide19','cinema.js?v=arcade15','sources.json'])hint(url)
  }
  function firstView(door){
   const mode=panorama?.mode?.()
