@@ -1,7 +1,7 @@
 // A static mesh with separate UVs for materials and baked indirect lighting.
 import {openBay,buildPassage} from './passage-3d.js?v=arcade15'
 import * as T from './vendor/three.module.min.js'
-import {loadGuideActor} from './character-mesh.js?v=arcade15'
+import {loadGuideActor} from './character-mesh.js?v=museum21'
 const vertexShader=`
 attribute vec2 illumination;
 varying vec2 tex, sampleLight;

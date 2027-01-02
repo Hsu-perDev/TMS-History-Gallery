@@ -1,4 +1,4 @@
-import {realScene} from './renderer.js?v=glide18'
+import {realScene} from './renderer.js?v=museum21'
 import {T,box,makeArtifact} from './museum-models.js'
 import {cases} from './layout.js?v=arcade15'
 
@@ -33,7 +33,15 @@ async function furnish(room,load){
  const mat=(hex,map=null)=>new T.MeshBasicMaterial({color:new T.Color().setHex(hex,T.LinearSRGBColorSpace),map})
  const mahogany=mat(0xa66d52,wood),shadow=mat(0x4c2e21,wood),edge=mat(0xda9b63,wood)
  const brass=mat(0xb88b50),gold=mat(0xf3d49a),bronze=mat(0x705031),felt=mat(0x1b302b)
- const glass=new T.MeshBasicMaterial({color:0xc5ffef,opacity:.045,transparent:true,depthWrite:false,side:T.DoubleSide})
+ const glass=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  vertexShader:`varying vec3 n,v;
+   void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+   n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}`,
+  fragmentShader:`varying vec3 n,v;
+   void main(){float edge=1.-abs(dot(normalize(n),normalize(v)));
+   gl_FragColor=vec4(.87,.96,.91,.026+.14*edge*edge*edge);}`
+ })
  const shade=mat(0x415e52,light),ivory=mat(0xfcebc9,light),velvet=mat(0x646c53,light)
  const plaques=mat(0xffffff,labels)
  function plane(g,x,y,z,w,h,m){

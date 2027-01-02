@@ -18,9 +18,24 @@ export async function loadTeacherMesh(id){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(position,3));g.setAttribute('normal',new T.BufferAttribute(normal,3,true));g.setIndex(new T.BufferAttribute(index,1));g.computeBoundingSphere();
   const mesh=new T.Mesh(g,materials[entry.material]);joints[entry.parent].add(mesh)
  }
- const foot=new T.Mesh(new T.CircleGeometry(.31,24),new T.MeshBasicMaterial({color:0x20140a,transparent:true,opacity:.17,depthWrite:false}));
+ const pixels=new Uint8Array(32*32*4)
+ for(let i=0;i<1024;i++){
+  const x=(i%32-15.5)/16,y=(Math.floor(i/32)-15.5)/16
+  pixels.set([255,255,255,Math.round(255*Math.max(0,1-x*x-y*y)**2)],i*4)
+ }
+ const shade=new T.DataTexture(pixels,32,32)
+ shade.magFilter=T.LinearFilter;shade.needsUpdate=true
+ const foot=new T.Mesh(new T.PlaneGeometry(.84,.84),new T.MeshBasicMaterial({map:shade,color:0x160f09,transparent:true,opacity:.46,depthWrite:false}));
  foot.rotation.x=-Math.PI/2;foot.position.y=.012;foot.scale.y=.62;root.add(foot);
  const q1=new T.Quaternion(),q2=new T.Quaternion(),qi=new T.Quaternion();
+ // Independent sleeve, forearm and hand meshes share model-space pivots.
+ const shoulder=new T.Vector3(id==='jiang'?.31:.29,0,1.18)
+ const elbow=joints[18].position.clone().fromArray(data.nodes[18].idle);elbow.z=.98
+ const axis=new T.Vector3(0,1,0)
+ function bend(joint,origin,rotation){
+  joint.position.sub(origin).applyQuaternion(rotation).add(origin)
+  joint.quaternion.premultiply(rotation)
+ }
  function apply(a){
   root.visible=!!a?.visible;if(!root.visible)return;
   root.position.set(a.x,0,a.z);root.rotation.y=a.yaw||0;
@@ -31,6 +46,16 @@ export async function loadTeacherMesh(id){
    q1.set(x[3],x[4],x[5],x[6]);q2.set(y[3],y[4],y[5],y[6]);qi.set(idle[3],idle[4],idle[5],idle[6]);q1.slerp(q2,t);qi.slerp(q1,weight);joint.quaternion.copy(qi);
    joint.scale.set(lerp(idle[7],lerp(x[7],y[7],t),weight),lerp(idle[8],lerp(x[8],y[8],t),weight),lerp(idle[9],lerp(x[9],y[9],t),weight));
 
+  }
+  if(a.lift){
+   const rest=1-weight
+   joints[1].rotateX(.115*(a.nod||0)*rest)
+   q1.setFromAxisAngle(axis,-1.23*a.lift*rest)
+   q2.setFromAxisAngle(axis,(-1.45*a.lift+.29*(a.wave||0))*rest)
+   for(let l=16;l<=20;l++){
+    if(l>=18)bend(joints[l],elbow,q2)
+    bend(joints[l],shoulder,q1)
+   }
   }
  }
  root.visible=false;return {root,apply};

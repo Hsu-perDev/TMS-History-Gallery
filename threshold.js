@@ -11,8 +11,8 @@ export function prepareDoorway(link,area,panorama){
   document.head.append(el)
  }
  function shared(){
-  if(hall)for(const url of ['artifacts.js?v=glide20','artifacts.css?v=arcade15','walk-room.js?v=glide18','museum-models.js','layout.js?v=arcade15'])hint(url)
-  else for(const url of ['app.js?v=glide20','panels.js?v=glide20','cinema.js?v=arcade15','sources.json'])hint(url)
+  if(hall)for(const url of ['artifacts.js?v=museum21','artifacts.css?v=arcade15','walk-room.js?v=museum21','museum-models.js','layout.js?v=arcade15'])hint(url)
+  else for(const url of ['app.js?v=museum21','panels.js?v=museum21','cinema.js?v=arcade15','sources.json'])hint(url)
  }
  function firstView(door){
   const mode=panorama?.mode?.()
@@ -43,6 +43,7 @@ export function prepareDoorway(link,area,panorama){
    if(panorama.plan)panorama.plan(views)
    else views.forEach(i=>panorama.prefetch(i))
   }
+  if(globalThis.frameElement?.warmRoom?.(link.url))return
   // Only request an extra live scene on larger machines with enough memory.
   if((navigator.deviceMemory||0)>=8&&!matchMedia('(pointer:coarse)').matches&&
      ['live','walk'].includes(area.dataset?.view)&&globalThis.HTMLScriptElement?.supports?.('speculationrules')){

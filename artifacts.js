@@ -1,9 +1,10 @@
+import {english,narration} from './visitor.js?v=museum21'
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage} from './walk.js?v=glide20'
-import {setupGuide} from './guide.js?v=glide20'
+import {controls,navigation,assistedPose,passage} from './walk.js?v=museum21'
+import {setupGuide} from './guide.js?v=museum21'
 import {icon} from './icons.js';
 import {artifacts,museumSource} from './objects-data.js';
-import {makePanorama} from './collection-panorama.js?v=glide20';
+import {makePanorama} from './collection-panorama.js?v=museum21';
 
 const $=s=>document.querySelector(s), byId=id=>document.getElementById(id);
 const N=artifacts.length,P=Math.PI,TAU=2*P,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(n,m)=>(n%m+m)%m;
@@ -50,7 +51,7 @@ liveCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()
 async function bootWalk(){
  try{
   live=await prepareScene(async()=>{
-   const {walkRoom}=await import('./walk-room.js?v=glide18')
+   const {walkRoom}=await import('./walk-room.js?v=museum21')
    return walkRoom(liveCanvas)
   })
   ++loadSeq;stopPrefetch();clearTimeout(viewTimer);clearTimeout(finish)
@@ -60,7 +61,7 @@ async function bootWalk(){
   setControls(true);draw()
  }catch(e){console.warn('Collection 3D unavailable:',e);fallback()}
 }
-setInterval(()=>{if(walking&&!nav.moving&&!live.engine.xr.isPresenting&&!document.hidden&&performance.now()-lastDraw>48&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
+setInterval(()=>{if(walking&&!nav.moving&&!live.engine.xr.isPresenting&&!document.hidden&&!globalThis.frameElement?.dataset.standby&&performance.now()-lastDraw>48&&!liveFast&&!frame&&!document.querySelector('dialog[open]')){try{live(state,width,height,false,guide.sprite())}catch{fallback()}}},50)
 
 function painted(quality,pose,pw,ph){
  if(!textureReady||pw!==width||ph!==height)return;
@@ -302,11 +303,16 @@ function loadPhoto(k){
  const [id,caption]=a.pics[k];$('#originalPhoto').src='art/'+id+'.webp';$('#originalPhoto').alt=caption;text('photoCaption',caption);
  Array.from($('#photoAlternates').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===k)));
 }
+let stopReading
 function openObject(i){
+ stopReading?.()
  objIndex=mod(i,N);const a=artifacts[objIndex];stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();$('#liveTab').disabled=false;
  record(a.pics[0][0]);viewed.add(a.id);hotspots[objIndex].classList.add('read');try{localStorage.setItem('tms-objects-1',JSON.stringify([...viewed]))}catch{}
  text('objectCat',a.cat);text('objectTitle',a.name);text('objectDate',a.date);
  text('objectType',a.held?'原館記載館藏 · 參考史照重建':'原館史料 · 歷史形態示意');
+ const track=$('#objectRead')
+ track.innerHTML='<button>朗讀</button>'
+ stopReading=narration(track.firstChild,track,a.name+'。'+a.story,english[a.pics[0][0]])
  text('objectStory',a.story);text('objectDetail',a.detail);text('objectCount',(objIndex+1)+' / '+N);
  $('#sourceLink').href=museumSource+a.ref;
  $('#photoAlternates').replaceChildren(...a.pics.map(([id,caption],k)=>{let el=b('',`<img src="art/${id}.webp" alt="">`,()=>loadPhoto(k));el.setAttribute('aria-label',caption);return el}));
@@ -324,7 +330,7 @@ function openObject(i){
 }
 function spinnerReset(a){poster.src=picture(a.id,'poster');poster.alt=a.name+'的立體模型';spin.style.backgroundImage='none'}
 function close(){stopAuto();dialog.close()}
-dialog.addEventListener('close',()=>{stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();});
+dialog.addEventListener('close',()=>{stopReading?.();stopAuto();pointerMap.clear();liveGeneration++;viewerLive=false;disposeWorld();});
 dialog.addEventListener('cancel',stopAuto);
 $('#closeObject').onclick=close;
 $('#locateObject').onclick=()=>{go(objIndex+1);close()};
@@ -354,5 +360,5 @@ stage.addEventListener('keydown',e=>{if(photoMode)return;let k=e.key;if(!['Arrow
 sizeRoom();const initial=artifacts.findIndex(a=>a.id===location.hash.slice(1));go(initial>=0?initial+1:0,true)
 if(arrival&&initial<0)Object.assign(state,arrival,{pitch:-.19})
 bootWalk();if(initial>=0)openObject(initial);
-import {setupExplore,record} from './explore.js?v=glide20'
+import {setupExplore,record} from './explore.js?v=museum21'
 setupExplore({collection:true,current:()=>current,go,state,guide,stations:nodes,legal:free,engine:()=>walking?live:null,say})

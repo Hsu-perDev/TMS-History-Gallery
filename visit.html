@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b23">
+<title>淡江中學校史館｜館內參觀</title>
+<link rel="icon" href="tower.svg">
+<style>
+html,body,iframe{height:100%;width:100%;margin:0;border:0;overflow:hidden;background:#1a3027}
+body{display:grid;place-items:center;color:#f4dfb7;font:17px serif;letter-spacing:.08em}
+iframe{position:absolute;inset:0;opacity:0;transition:opacity .22s ease-out}
+iframe.active{opacity:1}
+#waiting{position:fixed;bottom:12%;padding:12px 24px;background:#15352deb;border-radius:28px;z-index:5}
+a{color:inherit}
+@media(prefers-reduced-motion:reduce){iframe{transition:none}}
+</style>
+<body>
+<div id="entrance">淡江中學校史館</div>
+<div id="waiting" hidden role="status">正在準備展廳…</div>
+<noscript><a href="hall.html">進入主展館</a></noscript>
+<script type="module" src="visit.js?v=museum21"></script>
+</body></html>

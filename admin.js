@@ -1,4 +1,5 @@
-import {halls,originals,validate,publication} from './collection.js?v=atlas11'
+import {webp,readMemory} from './contributions.js?v=museum21'
+import {halls,originals,validate,publication} from './collection.js?v=glide18'
 const $=id=>document.getElementById(id),status=s=>$('status').textContent=s
 const storeKey='tms11-catalog',base=publication?.items||[],items=new Map(base.map(o=>[o.key,o]))
 const original=k=>originals.find(o=>o.key===k), keys=()=>[...new Set([...originals.map(o=>o.key),...items.keys()])]
@@ -66,11 +67,7 @@ $('upload').onchange=async()=>{
  const file=$('upload').files[0];if(!file)return
  locked=true
  try{
-  if(file.size>16000000||!['image/webp','image/jpeg','image/png'].includes(file.type))throw Error('請選擇 16 MB 以下的 JPEG、PNG 或 WebP。')
-  const im=await createImageBitmap(file),c=document.createElement('canvas'),r=Math.min(1,1920/Math.max(im.width,im.height))
-  c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close()
-  const data=c.toDataURL('image/webp',.9)
-  if(!data.startsWith('data:image/webp;base64,'))throw Error('此瀏覽器無法轉換 WebP。')
+  const data=await webp(file)
   photo='upload-'+crypto.randomUUID();temporary=data;dirty=true
   for(const id of ['caption','credit','url'])$(id).value=''
   cover()
@@ -174,3 +171,69 @@ async function init(){
  select(keys()[0],true)
 }
 init()
+
+function canImport(){
+ if(locked||$('publish').disabled||!publication||dirty){alert('請先儲存編輯，並確認已載入最新版本。');return false}
+ return true
+}
+$('review').onclick=()=>{
+ if(!canImport())return
+ sheet('審核校友投稿','<p>選擇校友交付的 TMS-memory JSON 檔。請向投稿者確認來源、權利及個資，再決定是否採用。</p><input type="file" id="packet" accept=".json,application/json"><section id="reviewArea" aria-live="polite"></section>')
+ const area=$('reviewArea'),input=$('packet')
+ input.onchange=async()=>{
+  const file=input.files[0];if(!file)return
+  area.textContent='讀取中…';input.disabled=true
+  try{
+   const {item:o,image:src}=await readMemory(file)
+   if(!area.isConnected)return
+   area.innerHTML='<img id="sample" alt=""><h3></h3><small></small><p></p><p></p><label><input type="checkbox" id="rights"> 已核對史實、照片授權與個資</label><button id="reject">不採用</button> <button id="accept" class="primary" disabled>採用為草稿</button>'
+   image($('sample'),src);area.querySelector('h3').textContent=o.title
+   area.querySelector('small').textContent=halls[o.hall].title+' · '+o.period
+   const lines=area.querySelectorAll('p');lines[0].textContent=o.story;lines[1].textContent=o.caption+' · '+o.credit
+   $('rights').onchange=()=>$('accept').disabled=!$('rights').checked
+   $('reject').onclick=()=>$('sheet').close()
+   $('accept').onclick=async()=>{
+    if(!$('rights').checked||!canImport())return
+    if([...items.values()].some(x=>x.title===o.title&&x.story===o.story)){alert('此投稿已在圖錄或草稿中。');return}
+    photos.set(o.photo,src);items.set(o.key,o);drafts.add(o.key)
+    $('sheet').close();select(o.key,true);await save()
+   }
+  }catch(e){area.textContent='無法匯入。'+e.message}
+  finally{input.disabled=false}
+ }
+}
+$('versions').onclick=async()=>{
+ if(!canImport())return
+ sheet('圖錄版本還原','<p>可將最近 30 個公開版本還原成草稿。請先處理現有草稿。只有再次發布才會更新網站。</p><div id="historyList">正在取得版本…</div>')
+ const box=$('historyList')
+ const read=async path=>{
+  const r=await fetch('https://api.github.com/repos/Hsu-perDev/TMS-History-Gallery/'+path,{credentials:'omit',cache:'no-store'})
+  if(!r.ok)throw Error('無法讀取 GitHub 版本，請稍後再試。')
+  return r.json()
+ }
+ try{
+  const history=await read('commits?sha=main&path=published.json&per_page=30')
+  box.textContent=''
+  for(const [i,{sha,commit}] of history.entries()){
+   const b=document.createElement('button')
+   b.textContent=new Date(commit.author.date).toLocaleString('zh-TW')+' · '+sha.slice(0,8)+(i?'　還原為草稿':'　最新版本')
+   b.disabled=!i;box.append(b)
+   b.onclick=async()=>{
+    if(drafts.size||dirty){alert('仍有未發布的變更，請先處理。');return}
+    b.disabled=true
+    try{
+     const file=await read('contents/published.json?ref='+sha)
+     const v=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))))
+     if(v.version!==1||!Array.isArray(v.items))throw Error('不支援此版本。')
+     const restored=new Map(v.items.map(validate).map(o=>[o.key,o]))
+     const changed=[...new Set([...items.keys(),...restored.keys()])].filter(k=>JSON.stringify(items.get(k))!==JSON.stringify(restored.get(k)))
+     if(!box.isConnected||drafts.size||dirty)return
+     if(!changed.length){alert('與目前圖錄相同。');return}
+     if(!confirm('將 '+changed.length+' 筆變更載入草稿？\n'+changed.map(k=>(restored.get(k)||items.get(k)).title).join('\n')))return
+     items.clear();restored.forEach((o,k)=>items.set(k,o));changed.forEach(k=>drafts.add(k))
+     $('sheet').close();select(keys()[0],true);await save()
+    }catch(e){alert(e.message)}finally{b.disabled=false}
+   }
+  }
+ }catch(e){box.textContent=e.message}
+}

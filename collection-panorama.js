@@ -46,7 +46,7 @@ function createPanorama(gpu,cpu,onUpgrade,onPaint,options={}){
   active='worker';gpu.hidden=true;cpu.hidden=false;ctx=cpu.getContext('2d',{alpha:false});
   if(!window.Worker||!window.OffscreenCanvas){active='cpu';return;}
   try{
-   worker=new Worker(new URL('./pano-worker.js?v=glide20',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./pano-worker.js?v=museum21',import.meta.url),{type:'module'});
    worker.onmessage=e=>{
     const v=e.data;
     if(v.type==='frame'||v.type==='skipped'){

@@ -92,6 +92,7 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
  function append(role,s){
   const el=document.createElement('div');el.className='guide-message '+role;el.textContent=s;actors[selected].history.push(el);messages.append(el);messages.scrollTop=messages.scrollHeight;return el
  }
+ function navigate(url){if(!globalThis.frameElement?.changeRoom?.(url))location.href=url}
  function showAnswer(t,asked){
   if(asked)append('visitor',asked);
   const message=append('teacher',t.answer);
@@ -103,7 +104,7 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
   if(t.url){const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener';link.textContent='史料來源 ↗';link.className='guide-source';message.append(link)}
   if(Number.isInteger(t.hall)||t.collection||Number.isInteger(t.artifact)){
    const b=document.createElement('button');b.className='guide-route';b.type='button';b.textContent=t.collection?'進入文物典藏室 →':Number.isInteger(t.artifact)?'帶我到這件文物 →':'帶我到 '+halls[t.hall].title+' →';
-   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')location.href='artifacts.html?v=glide20';else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')location.href='artifacts.html?v=glide20#'+artifacts[t.artifact].id;else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else location.href='hall.html?v=glide20#hall-'+t.hall};
+   b.onclick=()=>{dialog.close();if(t.collection&&kind==='hall')navigate('artifacts.html?v=museum21');else if(t.collection&&kind==='collection')go(0);else if(Number.isInteger(t.artifact)){if(kind==='hall')navigate('artifacts.html?v=museum21#'+artifacts[t.artifact].id);else go(t.artifact+1)}else if(kind==='hall')go(t.hall);else navigate('hall.html?v=museum21#hall-'+t.hall)};
    message.append(b);
   }
   messages.scrollTop=messages.scrollHeight;
@@ -183,12 +184,24 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
  function walk(now){
   if(disposed)return;
   const dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
-  if(document.hidden){raf=requestAnimationFrame(walk);return}
+  if(document.hidden||globalThis.frameElement?.dataset.standby){raf=requestAnimationFrame(walk);return}
   if(now-lastDialogCheck>100){otherDialog=!!document.querySelector('dialog[open]');lastDialogCheck=now}
   setZone(current());
   const moving=!!cam?.ready&&!otherDialog&&!motion.matches;
   for(const m of actors){
    const r=m.route;if(moving)m.elapsed+=dt;
+   const range=cam?Math.hypot(cam.s.x-m.x,cam.s.z-m.z):Infinity
+   if(range>2.5)m.greeted=false
+   if(moving&&((range<1.65&&!m.greeted&&!m.lead)||(m.introduce&&m.lead?.length===0&&!m.returning))){
+    m.greeted=true;m.introduce=false;m.greeting=now
+   }
+   const u=(now-(m.greeting??-3000))/1000
+   const gesture=moving&&u>=0&&u<2?Math.sin(Math.PI*u/2)**2:0
+   m.lift=gesture;m.wave=gesture*Math.sin(u*11);m.nod=gesture*(.5-.5*Math.cos(7*u))
+   if(cam?.mode!=='live'&&(gesture||m.wasGreeting)){
+    m.sprite.style.scale='1 '+(1-.024*m.nod);m.sprite.style.transformOrigin='bottom'
+   }
+   m.wasGreeting=!!gesture
    if(m.lead){
     const pt=m.lead[0],dx=pt?pt[0]-m.x:0,dz=pt?pt[1]-m.z:0,d=Math.hypot(dx,dz)
     const speed=pt&&moving?1.08:0,step=Math.min(speed*dt,d)
@@ -236,8 +249,8 @@ export function setupGuide({area,kind='hall',inSight=()=>true,current,go,beforeO
   for(const [i,m] of actors.entries()){
    if(index===i){
     if(!m.lead||m.returning)m.origin=[m.x,m.z]
-    m.returning=false;m.lead=route([m.x,m.z],target,legal)
+    m.introduce=true;m.returning=false;m.lead=route([m.x,m.z],target,legal)
    }else if(m.lead&&!m.returning){m.returning=true;m.lead=route([m.x,m.z],m.origin,legal)}
   }
- },view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,interactNearest(){if(!cam?.ready)return;const candidates=actors.map((m,i)=>({i,d:Math.hypot(cam.s.x-m.x,cam.s.z-m.z),visible:m.visible})).filter(m=>m.visible&&m.d<=3.0).sort((a,b)=>a.d-b.d);if(candidates.length)open(candidates[0].i);else dock.querySelector('button')?.focus({preventScroll:true})},close:()=>dialog.close()};
+ },view(s,w,h,ready,mode){cam={s:{...s},w,h,ready,mode};lowerTop=lower?.getBoundingClientRect().top??h;setZone(current());project()},sprite:()=>actors.map(m=>({x:m.x,z:m.z,row:m.row,col:m.col,yaw:m.yaw,phase:m.phase,blend:m.blend,lift:m.lift,wave:m.wave,nod:m.nod,visible:cam?.mode==='live'?Math.hypot(cam.s.x-m.x,cam.s.z-m.z)>.42:m.visible})),isOpen:()=>dialog.open,open,interactNearest(){if(!cam?.ready)return;const candidates=actors.map((m,i)=>({i,d:Math.hypot(cam.s.x-m.x,cam.s.z-m.z),visible:m.visible})).filter(m=>m.visible&&m.d<=3.0).sort((a,b)=>a.d-b.d);if(candidates.length)open(candidates[0].i);else dock.querySelector('button')?.focus({preventScroll:true})},close:()=>dialog.close()};
 }

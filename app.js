@@ -1,10 +1,10 @@
 import {prepareScene} from './start-view.js?v=arcade15'
-import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=glide20'
-import {setupGuide} from './guide.js?v=glide20'
+import {controls,navigation,assistedPose,passage,hallFree as legal} from './walk.js?v=museum21'
+import {setupGuide} from './guide.js?v=museum21'
 import {icon} from './icons.js'
 import {works,halls,source} from './collection.js?v=glide18'
-import {makePanorama} from './collection-panorama.js?v=glide20'
-import {setupPanels} from './panels.js?v=glide20'
+import {makePanorama} from './collection-panorama.js?v=museum21'
+import {setupPanels} from './panels.js?v=museum21'
 import {setupCinema} from './cinema.js?v=arcade15'
 
 const $=q=>document.querySelector(q)
@@ -212,7 +212,7 @@ async function switchLive(){
  try{
    if(!renderer){
      renderer=await prepareScene(async()=>{
-      const {realScene}=await import('./renderer.js?v=glide18')
+      const {realScene}=await import('./renderer.js?v=museum21')
       return realScene(canvas,data,$('#historyFilm'))
      })
    }
@@ -378,10 +378,10 @@ const setControls=controls(state,()=>(mode==='live'||assist&&mode==='still'&&(fr
 init()
 let idleLast=0;
  function animate(t){
-  if(mode==='live'&&renderer&&!renderer.engine.xr.isPresenting&&!document.hidden&&!nav.moving&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
+  if(mode==='live'&&renderer&&!renderer.engine.xr.isPresenting&&!document.hidden&&!globalThis.frameElement?.dataset.standby&&!nav.moving&&!frame&&!document.querySelector('dialog[open]')&&!pop.open&&!guide.isOpen()&&!cinema.isOpen()&&t-lastDraw>32&&t-idleLast>32){idleLast=t;try{renderer(state,w,h,false,guide.sprite())}catch(err){console.warn(err);renderer=null;assist=true;mode='loading';syncLiveButton();area.removeAttribute('data-view');go(current,true,true)}}
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 
-import {setupExplore,record} from './explore.js?v=glide20'
+import {setupExplore,record} from './explore.js?v=museum21'
 setupExplore({current:()=>current,go,state,guide,stations:stations.map(([x,,z,yaw])=>({x,z,yaw:yaw*rads})),legal,engine:()=>mode==='live'?renderer:null,say})

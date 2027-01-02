@@ -1,4 +1,4 @@
-import {prepareDoorway} from './threshold.js?v=glide20'
+import {prepareDoorway} from './threshold.js?v=museum21'
 import {route} from './journey.js?v=arcade16'
 
 // Shared by both galleries. The left third accepts an unmarked touch drag.
@@ -82,7 +82,7 @@ export function passage(collection){
   },
   target:{x:side*(door+2.11),z:0,yaw:side*Math.PI/2,pitch:0,zoom:1,y:1.68},
   crossing:s=>side*s.x>=door+1.93&&Math.abs(s.z)<.58,
-  url:dest+'.html?v=glide20&from='+(collection?'collection':'hall'),
+  url:dest+'.html?v=museum21&from='+(collection?'collection':'hall'),
   arrival:from=>from===entry?{x:side*(door-.31),z:0,y:1.68,yaw:-side*Math.PI/2,pitch:0,zoom:1}:null
  }
 }
@@ -120,6 +120,7 @@ export function navigation({state:s,link,legal,step,draw,waiting,ready,start,pan
   if(outward&&link.side*s.x>2.35&&Math.abs(s.z)<2.15)approach()
   if(!link.crossing(s))return false
   leaving=true;stop()
+  if(globalThis.frameElement?.changeRoom?.(link.url))return true
   const veil=document.createElement('div')
   veil.id='crossing';veil.role='status'
   veil.className=link.side===1?'to-collection':'to-hall'

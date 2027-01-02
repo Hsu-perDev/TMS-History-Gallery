@@ -1,0 +1,22 @@
+#memory label{display:block;font-size:15px;margin-block:12px;line-height:1.7}
+#memory :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;margin-top:4px;background:#fffcf5;border:1px solid #cabda5;color:#253f36;padding:10px;font:inherit;border-radius:6px}
+#memory input[type=checkbox]{accent-color:#26453c}
+#memory textarea{resize:vertical}
+#museum .sound-track:empty,#museum .sound-track [hidden]{display:none}
+#museum .sound-track p{line-height:1.6;margin:12px 0;font:17px/1.6 Georgia,serif;color:inherit}
+#museum .spoken-line{border-radius:10px;background:#173e35;color:#fff7de;padding:10px 14px;font-size:16px;line-height:1.6;white-space:normal;max-height:22vh;overflow:auto;overflow-wrap:anywhere;margin:10px 0}
+#museum .spoken-line button{color:#ffda95;text-decoration:underline}
+#tourBar .sound-track{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:min(90vw,540px);text-align:center}
+#objectRead>button{border:1px solid currentColor;border-radius:22px;padding:8px 15px;font-size:15px;margin:5px 6px 4px 0}
+#englishCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center;margin-block:18px}
+#englishCard img{width:100%;max-height:32vh;object-fit:contain;border-radius:6px;background:#30241b}
+#englishCard h3{margin:10px 0;color:#23473b;font:600 24px Georgia,serif}
+#englishCard p{line-height:1.55}
+#englishCard select{max-width:100%;font:inherit;padding:6px;color:#23473b}
+@media(max-width:580px){#englishCard{grid-template-columns:1fr;gap:4px}#englishCard img{max-height:24vh}}
+@media(prefers-reduced-motion:no-preference){
+ #museum :is(header,#lower,#guideDock,#filmDock,#artifactWing,#pins,.guide-name,.space-portal,#locator){transition-property:opacity;transition-duration:.32s}
+}
+html.quiet #museum :is(header,#lower,#guideDock,#filmDock,#artifactWing,#pins,.guide-name,.space-portal,#locator){opacity:0!important;pointer-events:none!important}
+html.quiet #museum :is(header,#lower,#guideDock,#filmDock,#artifactWing,#pins,.space-portal,#locator) *{pointer-events:none!important}
+#study{display:block;width:100%;border-radius:12px;margin:16px auto;touch-action:pan-y;cursor:ew-resize}#angle{width:70%;accent-color:#254a3d;vertical-align:middle}
